@@ -1,5 +1,6 @@
 const SECRET = 'ЗАМЕНИТЕ_НА_СЛУЧАЙНУЮ_ДЛИННУЮ_СТРОКУ_И_ТАКУЮ_ЖЕ_УКАЖИТЕ_В_RENDER_LEAD_SECRET';
 const SHEET_NAME = 'Заявки';
+const SHEET_ID = '1-ZTrxroj8yx41aFcQtl1uHur7t8MVGYCY6l7ZLbQ4Z4';
 
 function doPost(e) {
   try {
@@ -7,7 +8,7 @@ function doPost(e) {
     if (!SECRET || SECRET.startsWith('ЗАМЕНИТЕ_') || data.secret !== SECRET) {
       return json({ok:false, error:'Unauthorized'});
     }
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = SpreadsheetApp.openById(SHEET_ID);
     let sheet = ss.getSheetByName(SHEET_NAME);
     if (!sheet) {
       sheet = ss.insertSheet(SHEET_NAME);
