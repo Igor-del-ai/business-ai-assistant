@@ -18,6 +18,7 @@
 <div class="panel" id="demo"><div class="panelhead"><div class="avatar">Л</div><div><b>Помощник студии «Линия»</b><small>Бесплатный демонстрационный режим</small></div></div><div id="messages"><div class="bubble bot">Здравствуйте! Я виртуальный администратор студии. Подскажу по услугам, стоимости и графику 😊</div></div><div class="quick"><button data-q="Какие у вас услуги?">Услуги</button><button data-q="Сколько стоит стрижка?">Цены</button><button data-q="Какой у вас график?">График</button><button data-q="Как записаться?">Запись</button></div><form class="chatrow" id="chat"><input id="question" placeholder="Напишите вопрос…" autocomplete="off"><button>Отправить</button></form></div>
 </section>
 <section class="section" id="how"><h2>Что делает помощник</h2><p class="sub">Снимает повторяющиеся вопросы и помогает клиенту быстрее получить нужную информацию.</p><div class="grid"><article class="feature"><div class="icon">💬</div><b>Отвечает сразу</b><p>Объясняет услуги, цены, адрес и расписание по информации, которую задаёт владелец.</p></article><article class="feature"><div class="icon">🗂️</div><b>Помогает с заявками</b><p>Собирает детали обращения и готовит их для передачи администратору.</p></article><article class="feature"><div class="icon">🧑‍💼</div><b>Передаёт сложные вопросы</b><p>Не выдумывает ответ, если информации недостаточно, а предлагает связаться с сотрудником.</p></article></div></section>
+<section class="section" id="lead"><h2>Оставить заявку</h2><p class="sub">Оставьте контакты — администратор сможет связаться с вами.</p><div class="panel"><form id="leadForm"><div class="chatrow"><input name="name" required maxlength="100" placeholder="Ваше имя"></div><div class="chatrow"><input name="phone" required maxlength="40" placeholder="Телефон для связи"></div><div class="chatrow"><input name="service" maxlength="200" placeholder="Какая услуга интересует?"></div><div class="chatrow"><input name="preferredTime" maxlength="120" placeholder="Удобное время для связи (необязательно)"></div><div class="actions"><button class="btn primary" type="submit">Отправить заявку</button></div><p id="leadStatus" class="note" role="status">Заявка будет отправлена только после подключения владельцем бесплатной таблицы Google.</p></form></div></section>
 <section class="section"><div class="pricing"><div><h2>Пилот для первых компаний</h2><p>Цена и состав тарифа будут проверены с реальными владельцами бизнеса.</p><div class="disclaimer">Никаких оплат на этой странице нет. Условия подписки пока не запущены.</div></div><div class="price">990–1 990 ₽ <small>/ месяц — гипотеза</small></div></div></section>
 </main>
 <footer class="wrap footer">«Линия» — ранняя версия ИИ-администратора. Демо-ответы работают без платного API. Для полезных ответов владелец должен добавить реальные сведения о бизнесе. Не отправляйте в чат пароли, коды и платёжные данные.</footer>
@@ -36,5 +37,17 @@ async function ask(q){
 }
 document.getElementById('chat').addEventListener('submit',e=>{e.preventDefault();ask(document.getElementById('question').value)});
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.q)));
+document.getElementById('leadForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const form=e.currentTarget, status=document.getElementById('leadStatus');
+  const data=Object.fromEntries(new FormData(form).entries());
+  status.textContent='Отправляем…';
+  try{
+    const r=await fetch('https://liniya-ai-api.onrender.com/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const result=await r.json();
+    status.textContent=result.message||result.error||'Не удалось отправить заявку.';
+    if(r.ok) form.reset();
+  }catch(err){status.textContent='Сервер недоступен. Попробуйте позже.';}
+});
 </script>
 </body></html>
