@@ -4,6 +4,8 @@ const API_KEY = process.env.OPENAI_API_KEY;
 const MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || '';
+const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
+const LEAD_SECRET = process.env.LEAD_SECRET || '';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
 
 function freeAnswer(message) {
@@ -31,6 +33,32 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
+  }
+  if (req.url === '/api/lead' && req.method === 'POST') {
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
+    let body;
+    try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
+    const name = String(body.name || '').trim().slice(0,100);
+    const phone = String(body.phone || '').trim().slice(0,40);
+    const service = String(body.service || '').trim().slice(0,200);
+    const preferredTime = String(body.preferredTime || '').trim().slice(0,120);
+    if (!name || !phone) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
+    if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) { res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
+    try {
+      const response = await fetch(GOOGLE_SCRIPT_URL, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({secret:LEAD_SECRET,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error('Lead storage failed');
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({ok:true,message:'Заявка отправлена. Администратор свяжется с вами.'}));
+    } catch (e) {
+      res.writeHead(502, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Не удалось сохранить заявку. Попробуйте позже.'}));
+    }
   }
   if (req.url === '/api/chat' && req.method === 'POST') {
     let raw = '';
