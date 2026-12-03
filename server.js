@@ -151,6 +151,9 @@ const server = http.createServer(async (req, res) => {
         const providerDescription = String(payment.description || '').slice(0,180);
         console.error('YooKassa payment lookup rejected:', check.status, providerCode,
           'event:', String(notice.event || '').slice(0,80),
+          'paymentIdPrefix:', paymentId.slice(0,8),
+          'notificationTest:', notice.object?.test === true,
+          'configuredShopMatchesExpected:', YOOKASSA_SHOP_ID === '1551271',
           'parameter:', providerParameter,
           'description:', providerDescription);
         throw new Error('Payment verification failed');
@@ -251,7 +254,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(PORT, '0.0.0.0', () => {
   console.log('API listening on '+PORT);
-  console.log('Payment configuration:', JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true'}));
+  console.log('Payment configuration:', JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',configuredShopMatchesExpected:YOOKASSA_SHOP_ID === '1551271'}));
 });
 
 // Checkout remains disabled until merchant credentials and service scope are verified.
