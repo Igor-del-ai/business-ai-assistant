@@ -147,7 +147,22 @@ const server = http.createServer(async (req, res) => {
         payment.metadata?.product === 'liniya_pilot_month';
       if (notice.event === 'payment.succeeded' && payment.status === 'succeeded' &&
           payment.paid === true && validOrder) {
-        console.log('Verified YooKassa payment succeeded:', payment.id);
+        if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) throw new Error('Payment sheet storage is not configured');
+        const saved = await fetch(GOOGLE_SCRIPT_URL, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            secret:LEAD_SECRET,
+            name:'Оплата Линия',
+            phone:payment.id,
+            service:'Пилотный месяц услуги «Линия»',
+            preferredTime:'Оплачен: 990 RUB',
+            createdAt:payment.created_at || new Date().toISOString()
+          })
+        });
+        const savedResult = await saved.json();
+        if (!saved.ok || !savedResult.ok) throw new Error('Payment sheet storage failed');
+        console.log('Verified YooKassa payment saved to Google Sheet:', payment.id);
       } else {
         console.log('YooKassa notification verified, not a completed valid order:', payment.id, payment.status);
       }
