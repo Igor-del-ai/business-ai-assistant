@@ -32,7 +32,8 @@ jobs:
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-dostavki.html",
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-fitnes-kluba.html",
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-barbershopa.html",
-              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-repetitora.html"
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-repetitora.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-shinomontazha.html"
             ]
           }
           JSON
@@ -46,4 +47,4 @@ jobs:
             cat response.txt
             exit 1
           fi
-          echo "IndexNow accepted the batch of 13 URLs."
+          echo "IndexNow accepted the batch of 14 URLs."
