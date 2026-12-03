@@ -6,7 +6,7 @@ const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационные, вымышленные данные салона красоты «Студия Линия». Услуги: женская стрижка — 1 800 ₽; мужская стрижка — 1 200 ₽; укладка — от 1 500 ₽; окрашивание — от 4 500 ₽. График в примере: ежедневно с 10:00 до 20:00. Адрес, способы оплаты, длительность процедур, имена мастеров, правила отмены и реальные свободные окна не заданы — их нужно уточнять у администратора. Запись предварительная через форму на сайте.';
 const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
 const LEAD_SECRET = process.env.LEAD_SECRET || '';
-const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
+const allowedOrigin = process.env.ALLOWED_ORIGIN || 'https://business-ai-assistant-ujae.onrender.com';
 const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
 const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
@@ -141,7 +141,11 @@ const server = http.createServer(async (req, res) => {
         headers:{'Authorization':'Basic '+Buffer.from(YOOKASSA_SHOP_ID+':'+YOOKASSA_SECRET_KEY).toString('base64')}
       });
       const payment = await check.json();
-      if (!check.ok) throw new Error('Payment verification failed');
+      if (!check.ok) {
+        const providerCode = String(payment.code || payment.type || 'unknown').slice(0,80);
+        console.error('YooKassa payment lookup rejected:', check.status, providerCode);
+        throw new Error('Payment verification failed');
+      }
       const validOrder = payment.amount?.currency === 'RUB' &&
         payment.amount?.value === '990.00' &&
         payment.metadata?.product === 'liniya_pilot_month';
