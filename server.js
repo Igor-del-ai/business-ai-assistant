@@ -41,7 +41,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
-    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE}));
+    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true'}));
   }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
     if (PAYMENT_TEST_MODE !== true && process.env.PAYMENT_ENABLED !== 'true') {
