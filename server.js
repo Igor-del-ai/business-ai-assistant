@@ -36,6 +36,69 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
   }
+  if (req.url === '/api/create-payment' && req.method === 'POST') {
+    if (!process.env.YOOKASSA_SHOP_ID || !process.env.YOOKASSA_SECRET_KEY) {
+      res.writeHead(503, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Приём оплаты ещё не настроен'}));
+    }
+    try {
+      const paymentIdempotenceKey = require('node:crypto').randomUUID();
+      const response = await fetch('https://api.yookassa.ru/v3/payments', {
+        method:'POST',
+        headers:{
+          'Authorization':'Basic '+Buffer.from(process.env.YOOKASSA_SHOP_ID+':'+process.env.YOOKASSA_SECRET_KEY).toString('base64'),
+          'Idempotence-Key':paymentIdempotenceKey,
+          'Content-Type':'application/json'
+        },
+        body:JSON.stringify({
+          amount:{value:'990.00',currency:'RUB'},
+          capture:true,
+          payment_method_data:{type:'tinkoff_bank'},
+          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html'},
+          description:'Пилотный месяц услуги «Линия»',
+          metadata:{product:'liniya_pilot_month',price_rub:'990'}
+        })
+      });
+      const payment = await response.json();
+      if (!response.ok || !payment.confirmation?.confirmation_url) {
+        console.error('YooKassa create payment failed:', response.status, payment.code || payment.type || 'unknown');
+        res.writeHead(502, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Не удалось создать платёж. Попробуйте позже.'}));
+      }
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({confirmationUrl:payment.confirmation.confirmation_url,paymentId:payment.id}));
+    } catch (e) {
+      console.error('YooKassa request error:', e.message);
+      res.writeHead(502, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Платёжный сервис временно недоступен'}));
+    }
+  }
+  if (req.url.startsWith('/api/payment-status') && req.method === 'GET') {
+    const paymentId = new URL(req.url,'http://localhost').searchParams.get('payment_id') || '';
+    if (!/^[0-9a-f-]{36}$/i.test(paymentId)) {
+      res.writeHead(400, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Некорректный номер платежа'}));
+    }
+    if (!process.env.YOOKASSA_SHOP_ID || !process.env.YOOKASSA_SECRET_KEY) {
+      res.writeHead(503, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Проверка оплаты ещё не настроена'}));
+    }
+    try {
+      const response = await fetch('https://api.yookassa.ru/v3/payments/'+encodeURIComponent(paymentId), {
+        headers:{'Authorization':'Basic '+Buffer.from(process.env.YOOKASSA_SHOP_ID+':'+process.env.YOOKASSA_SECRET_KEY).toString('base64')}
+      });
+      const payment = await response.json();
+      if (!response.ok) {
+        res.writeHead(404, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Платёж не найден'}));
+      }
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,currency:payment.amount?.currency}));
+    } catch (e) {
+      res.writeHead(502, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Не удалось проверить статус оплаты'}));
+    }
+  }
   if (req.url === '/api/lead' && req.method === 'POST') {
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
