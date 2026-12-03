@@ -6,12 +6,13 @@
 (async function(){
   const statusEl=document.getElementById('status');
   const detailsEl=document.getElementById('details');
-  const paymentId=new URLSearchParams(location.search).get('payment_id');
+  const paymentId=new URLSearchParams(location.search).get('payment_id') || sessionStorage.getItem('liniya_payment_id');
   if(!paymentId){
     statusEl.textContent='Не удалось определить номер платежа';
     detailsEl.textContent='Не считайте оплату подтверждённой. Проверьте её статус в личном кабинете ЮKassa.';
     return;
   }
+  sessionStorage.removeItem('liniya_payment_id');
   for(let attempt=0;attempt<5;attempt++){
     try{
       const response=await fetch('https://liniya-ai-api.onrender.com/api/payment-status?payment_id='+encodeURIComponent(paymentId));
