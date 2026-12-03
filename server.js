@@ -164,3 +164,5 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({error:'Not found'}));
 });
 server.listen(PORT, '0.0.0.0', () => console.log('API listening on '+PORT));
+
+// Checkout remains disabled until merchant credentials and service scope are verified.
