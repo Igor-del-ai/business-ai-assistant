@@ -71,13 +71,21 @@ const server = http.createServer(async (req, res) => {
         })
       });
       const payment = await response.json();
-      if (!response.ok || !payment.confirmation?.confirmation_url) {
+      const confirmationUrl = payment.confirmation?.confirmation_url;
+      let safeConfirmationUrl = false;
+      try {
+        const checkoutUrl = new URL(confirmationUrl);
+        safeConfirmationUrl = checkoutUrl.protocol === 'https:' &&
+          checkoutUrl.hostname === 'yoomoney.ru' &&
+          (checkoutUrl.pathname.startsWith('/checkout/') || checkoutUrl.pathname.startsWith('/api-pages/') || checkoutUrl.pathname.startsWith('/payments/'));
+      } catch (_) {}
+      if (!response.ok || !payment.id || !safeConfirmationUrl) {
         console.error('YooKassa create payment failed:', response.status, payment.code || payment.type || 'unknown');
         res.writeHead(502, {'Content-Type':'application/json'});
         return res.end(JSON.stringify({error:'Не удалось создать платёж. Попробуйте позже.'}));
       }
       res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({confirmationUrl:payment.confirmation.confirmation_url,paymentId:payment.id}));
+      return res.end(JSON.stringify({confirmationUrl,paymentId:payment.id}));
     } catch (e) {
       console.error('YooKassa request error:', e.message);
       res.writeHead(502, {'Content-Type':'application/json'});
