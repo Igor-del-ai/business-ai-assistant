@@ -37,6 +37,10 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
   }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
+    if (process.env.PAYMENT_ENABLED !== 'true') {
+      res.writeHead(503, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Онлайн-оплата пока не активирована'}));
+    }
     if (!process.env.YOOKASSA_SHOP_ID || !process.env.YOOKASSA_SECRET_KEY) {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Приём оплаты ещё не настроен'}));
