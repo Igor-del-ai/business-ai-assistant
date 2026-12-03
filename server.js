@@ -183,7 +183,9 @@ const server = http.createServer(async (req, res) => {
     const phone = String(body.phone || '').trim().slice(0,40);
     const service = String(body.service || '').trim().slice(0,200);
     const preferredTime = String(body.preferredTime || '').trim().slice(0,120);
+    const personalDataConsent = body.personalDataConsent === 'yes';
     if (!name || !phone) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
+    if (!personalDataConsent) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Для отправки заявки необходимо согласие на обработку персональных данных'})); }
     if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) { res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
     try {
       const response = await fetch(GOOGLE_SCRIPT_URL, {
