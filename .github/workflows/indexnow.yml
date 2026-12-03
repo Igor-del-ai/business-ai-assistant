@@ -1,0 +1,42 @@
+name: Submit pages to IndexNow
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify IndexNow about public pages
+        env:
+          INDEXNOW_KEY: 9f8c2b7d4a6e4c1b8a3d6e0f2c7b5a91
+        run: |
+          cat > payload.json <<'JSON'
+          {
+            "host": "business-ai-assistant-ujae.onrender.com",
+            "key": "9f8c2b7d4a6e4c1b8a3d6e0f2c7b5a91",
+            "keyLocation": "https://business-ai-assistant-ujae.onrender.com/9f8c2b7d4a6e4c1b8a3d6e0f2c7b5a91.txt",
+            "urlList": [
+              "https://business-ai-assistant-ujae.onrender.com/",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-avtoservisa.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-salona-krasoty.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-stomatologii.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-magazina.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-remonta.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-gostinitsy.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-uchebnogo-centra.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-vetkliniki.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-dostavki.html",
+              "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-fitnes-kluba.html"
+            ]
+          }
+          JSON
+          curl --fail-with-body --silent --show-error \
+            -H "Content-Type: application/json; charset=utf-8" \
+            --data-binary @payload.json \
+            https://api.indexnow.org/indexnow
