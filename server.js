@@ -39,6 +39,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
   }
+  if (req.url === '/api/payment-mode' && req.method === 'GET') {
+    res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE}));
+  }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
     if (PAYMENT_TEST_MODE !== true && process.env.PAYMENT_ENABLED !== 'true') {
       res.writeHead(503, {'Content-Type':'application/json'});
@@ -60,7 +64,7 @@ const server = http.createServer(async (req, res) => {
         body:JSON.stringify({
           amount:{value:'990.00',currency:'RUB'},
           capture:true,
-          payment_method_data:{type:'tinkoff_bank'},
+          payment_method_data:{type:'bank_card'},
           confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html'},
           description:'Пилотный месяц услуги «Линия»',
           metadata:{product:'liniya_pilot_month',price_rub:'990'}
@@ -86,7 +90,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(400, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Некорректный номер платежа'}));
     }
-    if (!process.env.YOOKASSA_SHOP_ID || !process.env.YOOKASSA_SECRET_KEY) {
+    if (!YOOKASSA_SHOP_ID || !YOOKASSA_SECRET_KEY) {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Проверка оплаты ещё не настроена'}));
     }
