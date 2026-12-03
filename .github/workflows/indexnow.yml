@@ -22,6 +22,7 @@ jobs:
             "urlList": [
               "https://business-ai-assistant-ujae.onrender.com/",
               "https://business-ai-assistant-ujae.onrender.com/sbor-zayavok-s-sayta.html",
+              "https://business-ai-assistant-ujae.onrender.com/forma-obratnoy-svyazi-dlya-sayta.html",
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-avtoservisa.html",
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-salona-krasoty.html",
               "https://business-ai-assistant-ujae.onrender.com/pomoshchnik-dlya-stomatologii.html",
@@ -48,4 +49,4 @@ jobs:
             cat response.txt
             exit 1
           fi
-          echo "IndexNow accepted the batch of 14 URLs."
+          echo "IndexNow accepted the batch of 16 URLs."
