@@ -136,6 +136,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({ok:true,ignored:true}));
     }
+    // Test-shop notifications must not be checked with live-shop credentials.
+    if (!PAYMENT_TEST_MODE && notice.object?.test === true) {
+      console.log('Ignoring test-shop YooKassa notification in live mode:', notice.event);
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({ok:true,ignored:true}));
+    }
     if (!YOOKASSA_SHOP_ID || !YOOKASSA_SECRET_KEY) {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Проверка уведомлений не настроена'}));
