@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Notify IndexNow about public pages
-        env:
-          INDEXNOW_KEY: 9f8c2b7d4a6e4c1b8a3d6e0f2c7b5a91
         run: |
           cat > payload.json <<'JSON'
           {
@@ -36,7 +34,14 @@ jobs:
             ]
           }
           JSON
-          curl --fail-with-body --silent --show-error \
+          status=$(curl --silent --show-error \
             -H "Content-Type: application/json; charset=utf-8" \
             --data-binary @payload.json \
-            https://api.indexnow.org/indexnow
+            -o response.txt -w "%{http_code}" \
+            https://api.indexnow.org/indexnow)
+          echo "IndexNow HTTP status: $status"
+          if [ "$status" != "200" ] && [ "$status" != "202" ]; then
+            cat response.txt
+            exit 1
+          fi
+          echo "IndexNow accepted the batch of 11 URLs."
