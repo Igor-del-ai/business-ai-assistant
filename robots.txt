@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /payment-result.html
+
+Sitemap: https://business-ai-assistant-ujae.onrender.com/sitemap.xml
