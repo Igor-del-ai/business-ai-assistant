@@ -9,6 +9,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      RENDER_STATIC_DEPLOY_HOOK: ${{ secrets.RENDER_STATIC_DEPLOY_HOOK }}
     steps:
       - name: Trigger Render backend deploy hook
         env:
@@ -21,13 +23,11 @@ jobs:
           curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
 
       - name: Trigger Render static-site deploy hook
-        if: ${{ secrets.RENDER_STATIC_DEPLOY_HOOK != '' }}
-        env:
-          RENDER_STATIC_DEPLOY_HOOK: ${{ secrets.RENDER_STATIC_DEPLOY_HOOK }}
+        if: env.RENDER_STATIC_DEPLOY_HOOK != ''
         run: |
           curl --fail --silent --show-error --request POST "$RENDER_STATIC_DEPLOY_HOOK"
 
       - name: Report missing static-site hook
-        if: ${{ secrets.RENDER_STATIC_DEPLOY_HOOK == '' }}
+        if: env.RENDER_STATIC_DEPLOY_HOOK == ''
         run: |
           echo "::warning::Static site hook is not configured. Add repository secret RENDER_STATIC_DEPLOY_HOOK to enable automatic static-site deploys."
