@@ -7,6 +7,9 @@ const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационн
 const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
 const LEAD_SECRET = process.env.LEAD_SECRET || '';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
+const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
+const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
+const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
 
 function freeAnswer(message) {
   const q = message.toLowerCase();
@@ -37,11 +40,11 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
   }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
-    if (process.env.PAYMENT_ENABLED !== 'true') {
+    if (PAYMENT_TEST_MODE !== true && process.env.PAYMENT_ENABLED !== 'true') {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Онлайн-оплата пока не активирована'}));
     }
-    if (!process.env.YOOKASSA_SHOP_ID || !process.env.YOOKASSA_SECRET_KEY) {
+    if (!YOOKASSA_SHOP_ID || !YOOKASSA_SECRET_KEY) {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Приём оплаты ещё не настроен'}));
     }
@@ -50,7 +53,7 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch('https://api.yookassa.ru/v3/payments', {
         method:'POST',
         headers:{
-          'Authorization':'Basic '+Buffer.from(process.env.YOOKASSA_SHOP_ID+':'+process.env.YOOKASSA_SECRET_KEY).toString('base64'),
+          'Authorization':'Basic '+Buffer.from(YOOKASSA_SHOP_ID+':'+YOOKASSA_SECRET_KEY).toString('base64'),
           'Idempotence-Key':paymentIdempotenceKey,
           'Content-Type':'application/json'
         },
@@ -89,7 +92,7 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const response = await fetch('https://api.yookassa.ru/v3/payments/'+encodeURIComponent(paymentId), {
-        headers:{'Authorization':'Basic '+Buffer.from(process.env.YOOKASSA_SHOP_ID+':'+process.env.YOOKASSA_SECRET_KEY).toString('base64')}
+        headers:{'Authorization':'Basic '+Buffer.from(YOOKASSA_SHOP_ID+':'+YOOKASSA_SECRET_KEY).toString('base64')}
       });
       const payment = await response.json();
       if (!response.ok) {
