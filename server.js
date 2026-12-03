@@ -108,8 +108,12 @@ const server = http.createServer(async (req, res) => {
       });
       const payment = await response.json();
       if (!response.ok) {
-        res.writeHead(404, {'Content-Type':'application/json'});
-        return res.end(JSON.stringify({error:'Платёж не найден'}));
+        console.error('YooKassa payment status lookup rejected:', response.status,
+          String(payment.code || 'unknown').slice(0,80),
+          String(payment.parameter || '').slice(0,80),
+          String(payment.description || '').slice(0,180));
+        res.writeHead(response.status === 404 ? 404 : 502, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:response.status === 404 ? 'Платёж не найден' : 'Не удалось проверить статус оплаты'}));
       }
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,currency:payment.amount?.currency}));
@@ -143,7 +147,12 @@ const server = http.createServer(async (req, res) => {
       const payment = await check.json();
       if (!check.ok) {
         const providerCode = String(payment.code || payment.type || 'unknown').slice(0,80);
-        console.error('YooKassa payment lookup rejected:', check.status, providerCode);
+        const providerParameter = String(payment.parameter || '').slice(0,80);
+        const providerDescription = String(payment.description || '').slice(0,180);
+        console.error('YooKassa payment lookup rejected:', check.status, providerCode,
+          'event:', String(notice.event || '').slice(0,80),
+          'parameter:', providerParameter,
+          'description:', providerDescription);
         throw new Error('Payment verification failed');
       }
       const validOrder = payment.amount?.currency === 'RUB' &&
