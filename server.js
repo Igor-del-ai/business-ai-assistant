@@ -118,6 +118,47 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({error:'Не удалось проверить статус оплаты'}));
     }
   }
+  if (req.url === '/api/yookassa-webhook' && req.method === 'POST') {
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 20000) break; }
+    let notice;
+    try { notice = JSON.parse(raw); } catch {
+      res.writeHead(400, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Некорректное уведомление'}));
+    }
+    const paymentId = String(notice.object?.id || '');
+    if (!paymentId || !/^[0-9a-f-]{36}$/i.test(paymentId) ||
+        !['payment.succeeded','payment.waiting_for_capture','payment.canceled'].includes(notice.event)) {
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({ok:true,ignored:true}));
+    }
+    if (!YOOKASSA_SHOP_ID || !YOOKASSA_SECRET_KEY) {
+      res.writeHead(503, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Проверка уведомлений не настроена'}));
+    }
+    try {
+      const check = await fetch('https://api.yookassa.ru/v3/payments/'+encodeURIComponent(paymentId), {
+        headers:{'Authorization':'Basic '+Buffer.from(YOOKASSA_SHOP_ID+':'+YOOKASSA_SECRET_KEY).toString('base64')}
+      });
+      const payment = await check.json();
+      if (!check.ok) throw new Error('Payment verification failed');
+      const validOrder = payment.amount?.currency === 'RUB' &&
+        payment.amount?.value === '990.00' &&
+        payment.metadata?.product === 'liniya_pilot_month';
+      if (notice.event === 'payment.succeeded' && payment.status === 'succeeded' &&
+          payment.paid === true && validOrder) {
+        console.log('Verified YooKassa payment succeeded:', payment.id);
+      } else {
+        console.log('YooKassa notification verified, not a completed valid order:', payment.id, payment.status);
+      }
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({ok:true,verified:true}));
+    } catch (e) {
+      console.error('YooKassa webhook verification failed:', e.message);
+      res.writeHead(503, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Не удалось проверить уведомление'}));
+    }
+  }
   if (req.url === '/api/lead' && req.method === 'POST') {
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
