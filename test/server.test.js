@@ -50,6 +50,9 @@ test('health reports API and lead storage status without secrets', async () => {
   assert.equal(response.status, 200);
   assert.equal(data.ok, true);
   assert.equal(data.mode, 'free_faq');
+  assert.equal(data.aiConfigured, false);
+  assert.equal(data.aiProviderReady, false);
+  assert.equal(data.aiModel, null);
   assert.equal(data.leadStorageConfigured, false);
   assert.equal(data.paymentEnabled, false);
   assert.equal(JSON.stringify(data).includes('SECRET'), false);

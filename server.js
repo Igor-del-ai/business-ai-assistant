@@ -1,7 +1,8 @@
 const http = require('node:http');
 const PORT = process.env.PORT || 10000;
 const API_KEY = (process.env.GROQ_API_KEY || '').trim();
-const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+const MODEL = (process.env.GROQ_MODEL || 'openai/gpt-oss-20b').trim();
+let GROQ_READY = false;
 const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационные, вымышленные данные салона красоты «Студия Линия». Услуги: женская стрижка — 1 800 ₽; мужская стрижка — 1 200 ₽; укладка — от 1 500 ₽; окрашивание — от 4 500 ₽. График в примере: ежедневно с 10:00 до 20:00. Адрес, способы оплаты, длительность процедур, имена мастеров, правила отмены и реальные свободные окна не заданы — их нужно уточнять у администратора. Запись предварительная через форму на сайте.';
 const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
@@ -147,7 +148,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/api/create-payment' && enforceRateLimit(req, res, 'payment', 5, 10 * 60 * 1000)) return;
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
-    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
+    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', aiConfigured:Boolean(API_KEY), aiProviderReady:GROQ_READY, aiModel:API_KEY ? MODEL : null, leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
   }
   if (req.url.startsWith('/api/tenant-info') && req.method === 'GET') {
     const tenantId = new URL(req.url, 'http://localhost').searchParams.get('tenant') || DEFAULT_TENANT_ID;
@@ -409,6 +410,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({answer:tenant.isDefault ? freeAnswer(message) : safeTenantAnswer(tenant), mode:'free_faq'}));
     }
     try {
+      const groqStartedAt = Date.now();
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method:'POST',
         headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
@@ -421,6 +423,8 @@ const server = http.createServer(async (req, res) => {
       if (!response.ok) throw new Error(data.error?.message || 'Ошибка провайдера ИИ');
       const answer = data.choices?.[0]?.message?.content?.trim();
       if (!answer) throw new Error('ИИ не вернул ответ');
+      GROQ_READY = true;
+      console.log('Groq chat succeeded:', JSON.stringify({model:MODEL,latencyMs:Date.now()-groqStartedAt}));
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({answer,mode:'ai'}));
     } catch (e) {
@@ -432,6 +436,29 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(404, {'Content-Type':'application/json'});
   res.end(JSON.stringify({error:'Not found'}));
 });
+async function verifyGroqConfiguration() {
+  if (!API_KEY) {
+    console.error('Groq integration check: NOT CONFIGURED');
+    return;
+  }
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/models', {
+      headers:{'Authorization':'Bearer '+API_KEY},
+      signal:AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    const result = await response.json();
+    if (!Array.isArray(result.data) || !result.data.some(item => item && item.id === MODEL)) {
+      throw new Error('Configured model unavailable');
+    }
+    GROQ_READY = true;
+    console.log('Groq integration check: PASSED (API key accepted, configured model available)');
+  } catch (e) {
+    GROQ_READY = false;
+    console.error('Groq integration check: FAILED - '+String(e.message || e).slice(0,120));
+  }
+}
+
 async function verifyGoogleAppsScriptConnection() {
   if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) {
     console.error('Google Apps Script integration check: NOT CONFIGURED');
@@ -463,4 +490,5 @@ server.listen(PORT, () => {
   console.log('Payment configuration:', JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',configuredShopMatchesExpected:YOOKASSA_SHOP_ID === '1551271'}));
   console.log('Service configuration:', JSON.stringify({aiConfigured:Boolean(API_KEY),leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET),tenantCount:Object.keys(TENANTS).length + 1}));
   verifyGoogleAppsScriptConnection();
+  verifyGroqConfiguration();
 });
