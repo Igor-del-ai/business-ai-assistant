@@ -384,8 +384,8 @@ const server = http.createServer(async (req, res) => {
       }
       const orderId = String(payment.metadata?.order_id || '');
       const validOrder = payment.amount?.currency === 'RUB' &&
-        payment.amount?.value === '990.00' &&
-        payment.metadata?.product === 'liniya_pilot_month' &&
+        ((payment.amount?.value === '990.00' && payment.metadata?.product === 'liniya_pilot_month') ||
+         (payment.amount?.value === '20.00' && payment.metadata?.product === 'liniya_test_order')) &&
         /^[0-9a-f-]{36}$/i.test(orderId);
       if (notice.event === 'payment.succeeded' && payment.status === 'succeeded' &&
           payment.paid === true && validOrder) {
