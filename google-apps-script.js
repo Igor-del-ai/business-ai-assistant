@@ -33,12 +33,15 @@ function doPost(e) {
 }
 
 function saveLead(ss, data) {
-  const sheet = getSheet(ss, LEADS_SHEET, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
+  const tenantId = String(data.tenantId || 'demo');
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(tenantId)) return json({ ok:false, error:'Invalid tenantId' });
+  const sheetName = tenantId === 'demo' ? LEADS_SHEET : (LEADS_SHEET + '_' + tenantId);
+  const sheet = getSheet(ss, sheetName, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
   sheet.appendRow([
     safeCell(data.createdAt || new Date().toISOString()),
     safeCell(data.name), safeCell(data.phone), safeCell(data.service), safeCell(data.preferredTime)
   ]);
-  return json({ ok: true });
+  return json({ ok: true, tenantId:tenantId, sheet:sheetName });
 }
 
 function createOrder(ss, data) {
