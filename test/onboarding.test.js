@@ -15,7 +15,7 @@ test('server and Google Apps Script parse without syntax errors', () => {
 test('inline browser scripts parse without syntax errors', () => {
   for (const file of ['index.html', 'payment-result.html', 'widget.html']) {
     const html = fs.readFileSync(path.join(root, file), 'utf8');
-    const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+    const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)].filter(match => !/application\/ld\+json/i.test(match[1]));
     assert.ok(scripts.length > 0, file + ' should contain an inline script');
     scripts.forEach((match, index) => {
       assert.doesNotThrow(() => new vm.Script(match[2], { filename:file + '#script-' + index }));
