@@ -16,7 +16,16 @@ before(async () => {
       GOOGLE_SCRIPT_URL: '',
       LEAD_SECRET: '',
       PAYMENT_ENABLED: 'false',
-      PAYMENT_TEST_MODE: 'false'
+      PAYMENT_TEST_MODE: 'false',
+      TENANTS_JSON: JSON.stringify({
+        'test-company': {
+          businessName: 'Тестовая компания',
+          businessInfo: 'Услуга: консультация. Стоимость уточняется.',
+          googleScriptUrl: 'https://script.google.com/macros/s/test-deployment/exec',
+          leadSecret: 'test-secret-that-is-longer-than-24',
+          privacyUrl: 'https://example.com/privacy'
+        }
+      })
     },
     stdio: 'ignore'
   });
@@ -85,4 +94,34 @@ test('chat endpoint applies a per-IP burst limit', async () => {
 test('live checkout stays disabled unless explicitly enabled', async () => {
   const response = await fetch(base + '/api/create-payment', { method: 'POST' });
   assert.equal(response.status, 503);
+});
+
+test('tenant metadata exposes only public business details', async () => {
+  const response = await fetch(base + '/api/tenant-info?tenant=test-company');
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.businessName, 'Тестовая компания');
+  assert.equal(data.privacyUrl, 'https://example.com/privacy');
+  assert.equal(JSON.stringify(data).includes('test-secret'), false);
+});
+
+test('tenant chat uses the selected company and safe fallback', async () => {
+  const response = await fetch(base + '/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'Сколько стоит?', tenantId: 'test-company' })
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(data.answer, /Тестовая компания/);
+  assert.doesNotMatch(data.answer, /1 800/);
+});
+
+test('unknown tenant cannot use the demo profile', async () => {
+  const response = await fetch(base + '/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'Какие услуги?', tenantId: 'not-configured' })
+  });
+  assert.equal(response.status, 404);
 });
