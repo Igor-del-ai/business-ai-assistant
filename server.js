@@ -7,6 +7,7 @@ const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационные, вымышленные данные салона красоты «Студия Линия». Услуги: женская стрижка — 1 800 ₽; мужская стрижка — 1 200 ₽; укладка — от 1 500 ₽; окрашивание — от 4 500 ₽. График в примере: ежедневно с 10:00 до 20:00. Адрес, способы оплаты, длительность процедур, имена мастеров, правила отмены и реальные свободные окна не заданы — их нужно уточнять у администратора. Запись предварительная через форму на сайте.';
 const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
 const LEAD_SECRET = process.env.LEAD_SECRET || '';
+const TEST_ORDER_TOKEN = process.env.TEST_ORDER_TOKEN || '';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || 'https://business-ai-assistant-ujae.onrender.com';
 const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
@@ -146,6 +147,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/api/chat' && enforceRateLimit(req, res, 'chat', 30, 60 * 1000)) return;
   if (req.method === 'POST' && req.url === '/api/lead' && enforceRateLimit(req, res, 'lead', 5, 60 * 60 * 1000)) return;
   if (req.method === 'POST' && req.url === '/api/create-payment' && enforceRateLimit(req, res, 'payment', 5, 10 * 60 * 1000)) return;
+  if (req.method === 'POST' && req.url === '/api/create-test-payment' && enforceRateLimit(req, res, 'test-payment', 2, 60 * 60 * 1000)) return;
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', aiConfigured:Boolean(API_KEY), aiProviderReady:GROQ_READY, aiModel:API_KEY ? MODEL : null, leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
@@ -163,6 +165,61 @@ const server = http.createServer(async (req, res) => {
     if (!GOOGLE_SCRIPT_READY) await verifyGoogleAppsScriptConnection();
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
     return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',onboardingReady:GOOGLE_SCRIPT_READY}));
+  }
+  if (req.url === '/api/create-test-payment' && req.method === 'POST') {
+    if (!TEST_ORDER_TOKEN || req.headers['x-test-order-token'] !== TEST_ORDER_TOKEN) {
+      res.writeHead(404, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({error:'Not found'}));
+    }
+    if (process.env.PAYMENT_ENABLED !== 'true' || !YOOKASSA_SHOP_ID || !YOOKASSA_SECRET_KEY || !GOOGLE_SCRIPT_URL || !LEAD_SECRET) {
+      res.writeHead(503, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({error:'Тестовая оплата временно недоступна'}));
+    }
+    try {
+      const orderId = require('node:crypto').randomUUID();
+      await callGoogleScript('createOrder', {
+        orderId,
+        businessName:'Тестовый заказ — проверка оплаты 20 ₽',
+        businessInfo:'Служебный тестовый профиль. Не является реальным бизнесом.',
+        contactName:'Тест Линия',
+        contact:'Тестовая проверка оплаты',
+        website:''
+      });
+      const response = await fetch('https://api.yookassa.ru/v3/payments', {
+        method:'POST',
+        headers:{
+          'Authorization':'Basic '+Buffer.from(YOOKASSA_SHOP_ID+':'+YOOKASSA_SECRET_KEY).toString('base64'),
+          'Idempotence-Key':require('node:crypto').randomUUID(),
+          'Content-Type':'application/json'
+        },
+        body:JSON.stringify({
+          amount:{value:'20.00',currency:'RUB'},
+          capture:true,
+          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
+          description:'Тестовая проверка оплаты и автоматической активации «Линия»',
+          metadata:{product:'liniya_test_order',price_rub:'20',order_id:orderId}
+        })
+      });
+      const payment = await response.json();
+      let safeConfirmationUrl = false;
+      try {
+        const checkoutUrl = new URL(payment.confirmation?.confirmation_url);
+        safeConfirmationUrl = checkoutUrl.protocol === 'https:' && checkoutUrl.hostname === 'yoomoney.ru' &&
+          (checkoutUrl.pathname.startsWith('/checkout/') || checkoutUrl.pathname.startsWith('/api-pages/') || checkoutUrl.pathname.startsWith('/payments/'));
+      } catch (_) {}
+      if (!response.ok || !payment.id || !safeConfirmationUrl) {
+        console.error('YooKassa test payment creation failed:', response.status, payment.code || payment.type || 'unknown');
+        res.writeHead(502, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Не удалось создать тестовый платёж'}));
+      }
+      console.log('Created separate 20 RUB test payment:', payment.id);
+      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({confirmationUrl:payment.confirmation.confirmation_url,paymentId:payment.id,orderId,tenantId:'biz-'+orderId.toLowerCase(),amount:'20.00'}));
+    } catch (e) {
+      console.error('Test payment creation failed:', String(e.message || e).slice(0,160));
+      res.writeHead(502, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:'Не удалось создать тестовый платёж'}));
+    }
   }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
     if (PAYMENT_TEST_MODE !== true && process.env.PAYMENT_ENABLED !== 'true') {
@@ -261,8 +318,8 @@ const server = http.createServer(async (req, res) => {
       let activation = null;
       const orderId = String(payment.metadata?.order_id || '');
       const validOrder = payment.amount?.currency === 'RUB' &&
-        payment.amount?.value === '990.00' &&
-        payment.metadata?.product === 'liniya_pilot_month' &&
+        ((payment.amount?.value === '990.00' && payment.metadata?.product === 'liniya_pilot_month') ||
+         (payment.amount?.value === '20.00' && payment.metadata?.product === 'liniya_test_order')) &&
         /^[0-9a-f-]{36}$/i.test(orderId);
       // Recovery path: if YooKassa's webhook was delayed or missed, activate
       // only after this endpoint independently verifies the successful payment.
