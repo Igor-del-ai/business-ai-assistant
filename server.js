@@ -351,12 +351,18 @@ const server = http.createServer(async (req, res) => {
     try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
     const tenant = await resolveTenantAsync(String(body.tenantId || DEFAULT_TENANT_ID));
     if (!tenant) { res.writeHead(404, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
+    const businessName = String(body.businessName || '').trim().slice(0,120);
     const name = String(body.name || '').trim().slice(0,100);
     const phone = String(body.phone || '').trim().slice(0,40);
-    const service = String(body.service || '').trim().slice(0,200);
-    const preferredTime = String(body.preferredTime || '').trim().slice(0,120);
+    const website = String(body.website || '').trim().slice(0,300);
+    const businessInfo = String(body.businessInfo || '').trim().slice(0,1500);
+    const serviceInput = String(body.service || '').trim().slice(0,200);
+    const requestInput = String(body.preferredTime || '').trim().slice(0,120);
+    // Keep all client-provided business details within the existing Apps Script columns.
+    const service = [businessName, serviceInput && 'Сфера: ' + serviceInput, website && 'Сайт: ' + website].filter(Boolean).join(' | ').slice(0,2000);
+    const preferredTime = [requestInput, businessInfo].filter(Boolean).join('\n\n').slice(0,2000);
     const personalDataConsent = body.personalDataConsent === 'yes';
-    if (!name || !phone) { console.warn('Lead rejected: required fields missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
+    if (!businessName || !name || !phone || !businessInfo) { console.warn('Lead rejected: required fields missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите компанию, описание бизнеса, имя и контакт'})); }
     if (!personalDataConsent) { console.warn('Lead rejected: consent missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Для отправки заявки необходимо согласие на обработку персональных данных'})); }
     if (!tenant.googleScriptUrl || !tenant.leadSecret) { console.error('Lead storage configuration missing for tenant:', tenant.id); res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
     try {
