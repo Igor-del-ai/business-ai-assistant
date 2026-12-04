@@ -110,7 +110,7 @@ document.getElementById('leadForm').addEventListener('submit',e=>{
   try{
     const response=await fetch('https://liniya-ai-api.onrender.com/api/payment-mode',{cache:'no-store'});
     const mode=await response.json();
-    if(!response.ok || mode.onboardingReady!==true || mode.credentialsConfigured!==true || mode.livePaymentsEnabled!==true){
+    if(!response.ok || !(mode.onboardingReady===true) || mode.credentialsConfigured!==true || mode.livePaymentsEnabled!==true){
       throw new Error('Автоматическое подключение временно недоступно. Заказ не будет создан и оплата не будет запрошена.');
     }
     button.disabled=false;
