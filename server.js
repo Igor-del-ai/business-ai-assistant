@@ -1,6 +1,6 @@
 const http = require('node:http');
 const PORT = process.env.PORT || 10000;
-const API_KEY = process.env.GROQ_API_KEY;
+const API_KEY = (process.env.GROQ_API_KEY || '').trim();
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
 const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационные, вымышленные данные салона красоты «Студия Линия». Услуги: женская стрижка — 1 800 ₽; мужская стрижка — 1 200 ₽; укладка — от 1 500 ₽; окрашивание — от 4 500 ₽. График в примере: ежедневно с 10:00 до 20:00. Адрес, способы оплаты, длительность процедур, имена мастеров, правила отмены и реальные свободные окна не заданы — их нужно уточнять у администратора. Запись предварительная через форму на сайте.';
