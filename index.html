@@ -119,7 +119,7 @@ document.getElementById('leadForm').addEventListener('submit',async e=>{
     const r=await fetch('https://liniya-ai-api.onrender.com/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     const result=await r.json();
     status.textContent=result.message||result.error||'Не удалось отправить заявку.';
-    if(r.ok) form.reset();
+    // Keep the completed company profile available for the checkout button below.
   }catch(err){status.textContent='Сервер недоступен. Попробуйте позже.';}
 });
 </script>
