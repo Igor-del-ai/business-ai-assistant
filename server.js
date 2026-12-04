@@ -43,6 +43,7 @@ function loadTenantConfigs() {
   return result;
 }
 const TENANTS = loadTenantConfigs();
+let GOOGLE_SCRIPT_READY = false;
 function resolveTenant(id) {
   if (!id || id === DEFAULT_TENANT_ID) {
     return { id:DEFAULT_TENANT_ID, businessName:BUSINESS_NAME, businessInfo:BUSINESS_INFO,
@@ -157,7 +158,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
-    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true'}));
+    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',onboardingReady:GOOGLE_SCRIPT_READY}));
   }
   if (req.url === '/api/create-payment' && req.method === 'POST') {
     if (PAYMENT_TEST_MODE !== true && process.env.PAYMENT_ENABLED !== 'true') {
@@ -432,6 +433,7 @@ async function verifyGoogleAppsScriptConnection() {
     try { result = JSON.parse(raw); } catch (_) { throw new Error('Invalid JSON response'); }
     if (!response.ok) throw new Error('HTTP '+response.status);
     if (result && result.ok === false && result.error === 'Tenant not found') {
+      GOOGLE_SCRIPT_READY = true;
       console.log('Google Apps Script integration check: PASSED (secret accepted, script executed, spreadsheet accessible)');
       return;
     }
