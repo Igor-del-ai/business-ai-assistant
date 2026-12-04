@@ -38,6 +38,8 @@ test('live checkout stays hidden until the Google Apps Script integration is ver
   assert.match(server, /onboardingReady:GOOGLE_SCRIPT_READY/);
   assert.match(server, /GOOGLE_SCRIPT_READY = true/);
   assert.match(html, /mode\.onboardingReady===true/);
+  assert.match(html, /attempt<8/);
+  assert.match(html, /setTimeout\(resolve,1500\)/);
 });
 
 test('payment return page waits for a verified active tenant before showing install code', () => {
