@@ -37,11 +37,39 @@ function saveLead(ss, data) {
   if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(tenantId)) return json({ ok:false, error:'Invalid tenantId' });
   const sheetName = tenantId === 'demo' ? LEADS_SHEET : (LEADS_SHEET + '_' + tenantId);
   const sheet = getSheet(ss, sheetName, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
-  sheet.appendRow([
-    safeCell(data.createdAt || new Date().toISOString()),
-    safeCell(data.name), safeCell(data.phone), safeCell(data.service), safeCell(data.preferredTime)
-  ]);
-  return json({ ok: true, tenantId:tenantId, sheet:sheetName });
+  const createdAt = data.createdAt || new Date().toISOString();
+  const name = safeCell(data.name);
+  const phone = safeCell(data.phone);
+  const service = safeCell(data.service);
+  const preferredTime = safeCell(data.preferredTime);
+  sheet.appendRow([safeCell(createdAt), name, phone, service, preferredTime]);
+
+  // Best-effort notification to the Google account that owns this Apps Script deployment.
+  let notificationSent = false;
+  let notificationError = '';
+  try {
+    const adminEmail = Session.getEffectiveUser().getEmail();
+    if (adminEmail) {
+      MailApp.sendEmail({
+        to: adminEmail,
+        subject: 'Новая заявка — Линия (' + tenantId + ')',
+        body: 'Получена новая заявка.\n\nКомпания: ' + tenantId +
+          '\nДата: ' + createdAt + '\nИмя: ' + String(data.name || '') +
+          '\nКонтакт: ' + String(data.phone || '') +
+          '\nУслуга: ' + String(data.service || '') +
+          '\nКомментарий: ' + String(data.preferredTime || '') +
+          '\n\nЗаявка сохранена в таблице: ' + sheetName
+      });
+      notificationSent = true;
+    } else {
+      notificationError = 'Owner email unavailable';
+    }
+  } catch (mailError) {
+    notificationError = String(mailError && mailError.message || mailError).slice(0,160);
+    console.warn('Lead email notification failed: ' + notificationError);
+  }
+  return json({ ok: true, tenantId:tenantId, sheet:sheetName,
+    notificationSent:notificationSent, notificationError:notificationError });
 }
 
 function createOrder(ss, data) {
