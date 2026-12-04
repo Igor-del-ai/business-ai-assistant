@@ -251,6 +251,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({answer,mode:'ai'}));
     } catch (e) {
+      console.error('Groq chat request failed:', String(e.message || e).slice(0,300));
       res.writeHead(502, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Не удалось получить ответ ИИ. Попробуйте позже.'}));
     }
