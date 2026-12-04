@@ -362,6 +362,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log('API listening on '+PORT);
   console.log('Payment configuration:', JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',configuredShopMatchesExpected:YOOKASSA_SHOP_ID === '1551271'}));
+  console.log('Service configuration:', JSON.stringify({aiConfigured:Boolean(API_KEY),leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET),tenantCount:Object.keys(TENANTS).length + 1}));
 });
 
 // Checkout remains disabled until merchant credentials and service scope are verified.
