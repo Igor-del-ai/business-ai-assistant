@@ -34,7 +34,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  if (req.method === 'OPTIONS') { console.log('CORS preflight:', req.headers.origin || 'no-origin', req.url); res.writeHead(204); return res.end(); }
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
@@ -197,6 +197,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (req.url === '/api/lead' && req.method === 'POST') {
+    console.log('Lead request received');
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
     let body;
@@ -206,20 +207,27 @@ const server = http.createServer(async (req, res) => {
     const service = String(body.service || '').trim().slice(0,200);
     const preferredTime = String(body.preferredTime || '').trim().slice(0,120);
     const personalDataConsent = body.personalDataConsent === 'yes';
-    if (!name || !phone) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
-    if (!personalDataConsent) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Для отправки заявки необходимо согласие на обработку персональных данных'})); }
-    if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) { res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
+    if (!name || !phone) { console.warn('Lead rejected: required fields missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
+    if (!personalDataConsent) { console.warn('Lead rejected: consent missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Для отправки заявки необходимо согласие на обработку персональных данных'})); }
+    if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) { console.error('Lead storage configuration missing:', JSON.stringify({scriptUrlConfigured:Boolean(GOOGLE_SCRIPT_URL),secretConfigured:Boolean(LEAD_SECRET)})); res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
     try {
       const response = await fetch(GOOGLE_SCRIPT_URL, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({secret:LEAD_SECRET,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
       });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error('Lead storage failed');
+      const responseText = await response.text();
+      let result;
+      try { result = JSON.parse(responseText); } catch (_) { result = null; }
+      if (!response.ok || !result?.ok) {
+        console.error('Lead storage rejected:', JSON.stringify({httpStatus:response.status, responseValidJson:Boolean(result), appScriptOk:result?.ok === true, appScriptError:String(result?.error || '').slice(0,120)}));
+        throw new Error('Lead storage rejected');
+      }
+      console.log('Lead successfully saved to Google Sheets');
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({ok:true,message:'Заявка отправлена. Администратор свяжется с вами.'}));
     } catch (e) {
+      console.error('Lead forwarding failed:', String(e.message || e).slice(0,160));
       res.writeHead(502, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Не удалось сохранить заявку. Попробуйте позже.'}));
     }
