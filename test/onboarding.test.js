@@ -140,3 +140,11 @@ test('Google Apps Script automatically creates, activates and resolves a company
   assert.equal(lead.sheet, 'Заявки_' + activated.tenantId);
   assert.equal(sheets.get('Заявки_' + activated.tenantId).getLastRow(), 2);
 });
+
+
+test('installed widget loads its iframe from the public static site', () => {
+  const source = fs.readFileSync(path.join(root, 'widget.js'), 'utf8');
+  assert.match(source, /var frontend='https:\/\/business-ai-assistant-ujae\.onrender\.com'/);
+  assert.match(source, /frame\.src=frontend\+'\/widget\.html\?tenant='/);
+  assert.doesNotMatch(source, /frame\.src=base\+'\/widget\.html/);
+});
