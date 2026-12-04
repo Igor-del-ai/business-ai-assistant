@@ -11,6 +11,33 @@ const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
 const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
 
+// Lightweight per-instance abuse protection for the current single-client pilot.
+// Limits reset on restart/deploy; use a shared store before scaling to multiple instances.
+const rateBuckets = new Map();
+function clientKey(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+    .split(',').map(value => value.trim()).filter(Boolean);
+  return forwarded.length ? forwarded[forwarded.length - 1] : (req.socket.remoteAddress || 'unknown');
+}
+function enforceRateLimit(req, res, scope, limit, windowMs) {
+  const now = Date.now();
+  const key = scope + ':' + clientKey(req);
+  let bucket = rateBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + windowMs };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (rateBuckets.size > 5000) {
+    for (const [entry, value] of rateBuckets) if (now >= value.resetAt) rateBuckets.delete(entry);
+  }
+  if (bucket.count <= limit) return false;
+  const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  res.writeHead(429, {'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':String(retryAfter)});
+  res.end(JSON.stringify({error:'Слишком много запросов. Попробуйте позже.'}));
+  return true;
+}
+
 function freeAnswer(message) {
   const q = message.toLowerCase();
   if (/привет|здравств|добрый день|добрый вечер/.test(q)) return 'Здравствуйте! Я онлайн-помощник демонстрационного салона красоты «Студия Линия». Подскажу по услугам, примерным ценам и записи.';
@@ -31,10 +58,20 @@ function freeAnswer(message) {
   return 'Я демонстрационный онлайн-администратор салона красоты. Могу подсказать услуги, примерные цены, график и как оставить заявку. Если вопрос требует уточнения, передам его администратору.';
 }
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+  const origin = req.headers.origin;
+  if (!origin || origin === allowedOrigin) res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') { console.log('CORS preflight:', req.headers.origin || 'no-origin', req.url); res.writeHead(204); return res.end(); }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.method === 'OPTIONS') { console.log('CORS preflight:', origin || 'no-origin', req.url); res.writeHead(204); return res.end(); }
+
+  // Per-IP request limits protect the public demo endpoints from accidental or abusive bursts.
+  if (req.method === 'POST' && req.url === '/api/chat' && enforceRateLimit(req, res, 'chat', 30, 60 * 1000)) return;
+  if (req.method === 'POST' && req.url === '/api/lead' && enforceRateLimit(req, res, 'lead', 5, 60 * 60 * 1000)) return;
+  if (req.method === 'POST' && req.url === '/api/create-payment' && enforceRateLimit(req, res, 'payment', 5, 10 * 60 * 1000)) return;
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true'}));
