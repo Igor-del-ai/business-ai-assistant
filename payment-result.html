@@ -30,7 +30,7 @@
               const ti=await tr.json();
               if(tr.ok && ti.id===tenantId){
                 document.getElementById('tenantId').textContent=tenantId;
-                document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+tenantId+'" defer><\\/script>';
+                document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+tenantId+'" defer><\/script>';
                 document.getElementById('activation').hidden=false;
                 detailsEl.textContent='Оплата и активация подтверждены. Код ниже подключает помощника вашей компании.';
                 sessionStorage.removeItem('liniya_tenant_id');
