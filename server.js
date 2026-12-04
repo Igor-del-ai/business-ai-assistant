@@ -400,7 +400,7 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) { raw += chunk; if (raw.length > 20000) break; }
     let body;
     try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
-    const tenant = resolveTenant(String(body.tenantId || DEFAULT_TENANT_ID));
+    const tenant = await resolveTenantAsync(String(body.tenantId || DEFAULT_TENANT_ID));
     if (!tenant) { res.writeHead(404, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
     const message = String(body.message || '').trim();
     if (!message || message.length > 1500) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Введите вопрос до 1500 символов'})); }
