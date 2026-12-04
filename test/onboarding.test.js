@@ -38,3 +38,10 @@ test('payment return page waits for a verified active tenant before showing inst
   assert.match(html, /api\/tenant-info/);
   assert.match(html, /data-tenant=/);
 });
+
+test('verified payment-status polling can recover tenant activation if webhook delivery is missed', () => {
+  const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(source, /Recovery path: if YooKassa's webhook was delayed or missed/);
+  assert.match(source, /payment\.status === 'succeeded' && payment\.paid === true && validOrder/);
+  assert.match(source, /callGoogleScript\('activateTenant', \{orderId,paymentId:payment\.id\}\)/);
+});
