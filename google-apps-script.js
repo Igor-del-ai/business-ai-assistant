@@ -1,7 +1,7 @@
 // Google Apps Script для «Линии»: заявки и автоматизация подключения компаний.
 // После вставки укажите тот же секрет, что и LEAD_SECRET в Render,
 // затем разверните как веб-приложение с доступом «Все».
-const SECRET = 'Liniya-eLXW2GIEgFU7Dpo5zjz-VyoZfa-YUHrWA0ka0VqOkWe9K5In';
+const SECRET = PropertiesService.getScriptProperties().getProperty('LEAD_SECRET') || '';
 const SHEET_ID = '1-ZTrxroj8yx41aFcQtl1uHur7t8MVGYCY6l7ZLbQ4Z4';
 const LEADS_SHEET = 'Заявки';
 const ORDERS_SHEET = 'Заказы';
