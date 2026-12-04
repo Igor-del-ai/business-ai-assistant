@@ -32,6 +32,14 @@ test('checkout form collects the required tenant profile fields', () => {
   assert.match(html, /body:JSON\.stringify\(order\)/);
 });
 
+test('live checkout stays hidden until the Google Apps Script integration is verified', () => {
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(server, /onboardingReady:GOOGLE_SCRIPT_READY/);
+  assert.match(server, /GOOGLE_SCRIPT_READY = true/);
+  assert.match(html, /mode\.onboardingReady===true/);
+});
+
 test('payment return page waits for a verified active tenant before showing install code', () => {
   const html = fs.readFileSync(path.join(root, 'payment-result.html'), 'utf8');
   assert.match(html, /payment-status/);
