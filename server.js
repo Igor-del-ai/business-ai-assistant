@@ -1,7 +1,7 @@
 const http = require('node:http');
 const PORT = process.env.PORT || 10000;
-const API_KEY = process.env.OPENAI_API_KEY;
-const MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const API_KEY = process.env.GROQ_API_KEY;
+const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
 const BUSINESS_NAME = process.env.BUSINESS_NAME || 'Студия Линия';
 const BUSINESS_INFO = process.env.BUSINESS_INFO || 'Демонстрационные, вымышленные данные салона красоты «Студия Линия». Услуги: женская стрижка — 1 800 ₽; мужская стрижка — 1 200 ₽; укладка — от 1 500 ₽; окрашивание — от 4 500 ₽. График в примере: ежедневно с 10:00 до 20:00. Адрес, способы оплаты, длительность процедур, имена мастеров, правила отмены и реальные свободные окна не заданы — их нужно уточнять у администратора. Запись предварительная через форму на сайте.';
 const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
@@ -236,7 +236,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({answer:freeAnswer(message), mode:'free_faq'}));
     }
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method:'POST',
         headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
         body:JSON.stringify({model:MODEL,temperature:0.3,max_tokens:450,messages:[
