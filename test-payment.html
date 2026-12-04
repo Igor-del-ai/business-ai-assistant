@@ -6,7 +6,7 @@
 const token=new URLSearchParams(location.search).get('key')||'';
 const button=document.getElementById('pay'), status=document.getElementById('status');
 button.addEventListener('click',async()=>{button.disabled=true;status.textContent='Создаю тестовый платёж…';
-try{const r=await fetch('https://liniya-ai-api.onrender.com/api/create-test-payment',{method:'POST',headers:{'X-Test-Order-Token':token}});const d=await r.json();if(!r.ok||!d.confirmationUrl)throw new Error(d.error||'Не удалось создать платёж');location.replace(d.confirmationUrl);}
+try{const r=await fetch('https://liniya-ai-api.onrender.com/api/create-test-payment',{method:'POST',headers:{'X-Test-Order-Token':token}});const d=await r.json();if(!r.ok||!d.confirmationUrl||!d.paymentId||!d.tenantId)throw new Error(d.error||'Не удалось создать платёж');sessionStorage.setItem('liniya_payment_id',d.paymentId);sessionStorage.setItem('liniya_tenant_id',d.tenantId);location.replace(d.confirmationUrl);}
 catch(e){status.textContent=e.message;button.disabled=false;}});
 if(!token){button.disabled=true;status.textContent='Ссылка проверки недействительна.';}
 </script></body></html>
