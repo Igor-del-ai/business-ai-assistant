@@ -417,10 +417,34 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(404, {'Content-Type':'application/json'});
   res.end(JSON.stringify({error:'Not found'}));
 });
-server.listen(PORT, '0.0.0.0', () => {
+async function verifyGoogleAppsScriptConnection() {
+  if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) {
+    console.error('Google Apps Script integration check: NOT CONFIGURED');
+    return;
+  }
+  try {
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({secret:LEAD_SECRET, action:'getTenant', tenantId:'liniya-integration-probe-0001'})
+    });
+    const raw = await response.text();
+    let result;
+    try { result = JSON.parse(raw); } catch (_) { throw new Error('Invalid JSON response'); }
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    if (result && result.ok === false && result.error === 'Tenant not found') {
+      console.log('Google Apps Script integration check: PASSED (secret accepted, script executed, spreadsheet accessible)');
+      return;
+    }
+    if (result && result.error === 'Unauthorized') throw new Error('Secret mismatch or deployed script is outdated');
+    throw new Error(String(result && result.error || 'Unexpected response'));
+  } catch (e) {
+    console.error('Google Apps Script integration check: FAILED - '+String(e.message || e).slice(0,180));
+  }
+}
+
+server.listen(PORT, () => {
   console.log('API listening on '+PORT);
   console.log('Payment configuration:', JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',configuredShopMatchesExpected:YOOKASSA_SHOP_ID === '1551271'}));
   console.log('Service configuration:', JSON.stringify({aiConfigured:Boolean(API_KEY),leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET),tenantCount:Object.keys(TENANTS).length + 1}));
+  verifyGoogleAppsScriptConnection();
 });
-
-// Checkout remains disabled until merchant credentials and service scope are verified.
