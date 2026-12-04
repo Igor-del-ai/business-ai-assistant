@@ -37,6 +37,7 @@ test('live checkout stays hidden until the Google Apps Script integration is ver
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(server, /onboardingReady:GOOGLE_SCRIPT_READY/);
   assert.match(server, /if \(!GOOGLE_SCRIPT_READY\) await verifyGoogleAppsScriptConnection\(\)/);
+  assert.match(server, /Retry the read-only Apps Script probe/);
   assert.match(server, /GOOGLE_SCRIPT_READY = true/);
   assert.match(html, /mode\.onboardingReady===true/);
   assert.match(html, /attempt<8/);
