@@ -32,8 +32,13 @@ function loadTenantConfigs() {
     const businessName = String(item.businessName || '').trim().slice(0,120);
     const businessInfo = String(item.businessInfo || '').trim().slice(0,12000);
     const leadSecret = String(item.leadSecret || '');
-    if (!businessName || !businessInfo || !scriptUrl || leadSecret.length < 24) continue;
-    result[id] = { id, businessName, businessInfo, googleScriptUrl:scriptUrl, leadSecret };
+    let privacyUrl = '';
+    try {
+      const p = new URL(String(item.privacyUrl || ''));
+      if (p.protocol === 'https:' && p.username === '' && p.password === '') privacyUrl = p.toString();
+    } catch (_) {}
+    if (!businessName || !businessInfo || !scriptUrl || !privacyUrl || leadSecret.length < 24) continue;
+    result[id] = { id, businessName, businessInfo, googleScriptUrl:scriptUrl, leadSecret, privacyUrl };
   }
   return result;
 }
@@ -41,7 +46,7 @@ const TENANTS = loadTenantConfigs();
 function resolveTenant(id) {
   if (!id || id === DEFAULT_TENANT_ID) {
     return { id:DEFAULT_TENANT_ID, businessName:BUSINESS_NAME, businessInfo:BUSINESS_INFO,
-      googleScriptUrl:GOOGLE_SCRIPT_URL, leadSecret:LEAD_SECRET, isDefault:true };
+      googleScriptUrl:GOOGLE_SCRIPT_URL, leadSecret:LEAD_SECRET, privacyUrl:allowedOrigin + '/privacy.html', isDefault:true };
   }
   return TENANTS[id] || null;
 }
@@ -114,6 +119,13 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
+  }
+  if (req.url.startsWith('/api/tenant-info') && req.method === 'GET') {
+    const tenantId = new URL(req.url, 'http://localhost').searchParams.get('tenant') || DEFAULT_TENANT_ID;
+    const tenant = resolveTenant(tenantId);
+    if (!tenant) { res.writeHead(404, {'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
+    res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify({id:tenant.id,businessName:tenant.businessName,privacyUrl:tenant.privacyUrl}));
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
