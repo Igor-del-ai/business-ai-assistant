@@ -49,6 +49,7 @@ test('payment return page waits for a verified active tenant before showing inst
   assert.match(html, /payment-status/);
   assert.match(html, /api\/tenant-info/);
   assert.match(html, /data-tenant=/);
+  assert.ok(html.indexOf("sessionStorage.removeItem('liniya_payment_id')") > html.indexOf("for(let attempt=0;attempt<5;attempt++)"), 'payment ID must be retained while status and activation are retried');
 });
 
 test('verified payment-status polling can recover tenant activation if webhook delivery is missed', () => {
