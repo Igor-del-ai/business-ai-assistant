@@ -344,7 +344,7 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch(tenant.googleScriptUrl, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({secret:tenant.leadSecret,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
+        body:JSON.stringify({secret:tenant.leadSecret,tenantId:tenant.id,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
       });
       const responseText = await response.text();
       let result;
