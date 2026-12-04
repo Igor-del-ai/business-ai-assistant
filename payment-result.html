@@ -15,7 +15,6 @@
     detailsEl.textContent='Не считайте оплату подтверждённой. Проверьте её статус в личном кабинете ЮKassa.';
     return;
   }
-  sessionStorage.removeItem('liniya_payment_id');
   for(let attempt=0;attempt<5;attempt++){
     try{
       const response=await fetch('https://liniya-ai-api.onrender.com/api/payment-status?payment_id='+encodeURIComponent(paymentId));
@@ -33,6 +32,7 @@
                 document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+tenantId+'" defer><\/script>';
                 document.getElementById('activation').hidden=false;
                 detailsEl.textContent='Оплата и активация подтверждены. Код ниже подключает помощника вашей компании.';
+                sessionStorage.removeItem('liniya_payment_id');
                 sessionStorage.removeItem('liniya_tenant_id');
                 return;
               }
