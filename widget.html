@@ -21,16 +21,31 @@ button{border:0;border-radius:9px;background:#1f7558;color:#fff;padding:10px 13p
 <div id="messages"><div class="bubble">Здравствуйте! Задайте вопрос об услугах, стоимости или условиях работы. Если понадобится консультация, можно оставить контакты.</div></div>
 <div class="quick"><button data-q="Какие услуги вы предлагаете?">Услуги</button><button data-q="Сколько это стоит?">Цены</button><button data-q="Как с вами связаться?">Контакты</button><button id="showLead">Оставить заявку</button></div>
 <form id="chat"><input id="question" maxlength="1500" placeholder="Ваш вопрос…" autocomplete="off" required><button>Отправить</button></form>
-<form id="lead"><input name="name" maxlength="100" placeholder="Ваше имя" required><input name="phone" maxlength="40" placeholder="Телефон или контакт" required><input name="service" maxlength="200" placeholder="Какая услуга интересует?"><label><input type="checkbox" name="personalDataConsent" value="yes" required> Согласен(на) на обработку персональных данных согласно <a href="/privacy.html" target="_blank">политике</a>.</label><button>Отправить заявку</button></form>
+<form id="lead"><input name="name" maxlength="100" placeholder="Ваше имя" required><input name="phone" maxlength="40" placeholder="Телефон или контакт" required><input name="service" maxlength="200" placeholder="Какая услуга интересует?"><label><input type="checkbox" name="personalDataConsent" value="yes" required> Согласен(на) на обработку персональных данных согласно <a id="privacyLink" href="/privacy.html" target="_blank" rel="noopener">политике конфиденциальности компании</a>.</label><button>Отправить заявку</button></form>
 <div id="status" role="status">Не указывайте пароли, коды и платёжные данные.</div>
 <script>
 const API='https://liniya-ai-api.onrender.com';
+const TENANT_ID=new URLSearchParams(location.search).get('tenant')||'demo';
 const messages=document.getElementById('messages'),statusBox=document.getElementById('status');
+(async function loadTenantInfo(){
+  try{
+    const r=await fetch(API+'/api/tenant-info?tenant='+encodeURIComponent(TENANT_ID),{cache:'no-store'});
+    const info=await r.json();
+    if(!r.ok)throw new Error('Tenant unavailable');
+    document.querySelector('header').textContent='Онлайн-помощник — '+info.businessName;
+    document.getElementById('privacyLink').href=info.privacyUrl;
+  }catch(e){
+    document.querySelector('header').textContent='Помощник временно недоступен';
+    statusBox.textContent='Не удалось загрузить настройки компании. Обратитесь к владельцу сайта.';
+    document.getElementById('chat').querySelector('button').disabled=true;
+    document.getElementById('showLead').disabled=true;
+  }
+})();
 function bubble(text,kind){const d=document.createElement('div');d.className='bubble '+(kind||'');d.textContent=text;messages.append(d);messages.scrollTop=messages.scrollHeight;return d}
-async function ask(q){if(!q.trim())return;bubble(q,'user');const b=bubble('Готовлю ответ…');try{const r=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q})});const j=await r.json();b.textContent=j.answer||j.error||'Ответ не получен.'}catch(e){b.textContent='Сервис временно недоступен. Попробуйте позже.'}}
+async function ask(q){if(!q.trim())return;bubble(q,'user');const b=bubble('Готовлю ответ…');try{const r=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,tenantId:TENANT_ID})});const j=await r.json();b.textContent=j.answer||j.error||'Ответ не получен.'}catch(e){b.textContent='Сервис временно недоступен. Попробуйте позже.'}}
 document.getElementById('chat').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('question');ask(i.value);i.value=''});
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.q)));
 document.getElementById('showLead').addEventListener('click',()=>{document.getElementById('lead').style.display='grid'});
-document.getElementById('lead').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const data=Object.fromEntries(new FormData(f).entries());statusBox.textContent='Отправляем заявку…';try{const r=await fetch(API+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();statusBox.textContent=j.message||j.error||'Не удалось отправить заявку.';if(r.ok)f.reset()}catch(e){statusBox.textContent='Не удалось связаться с сервером. Попробуйте позже.'}});
+document.getElementById('lead').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const data=Object.fromEntries(new FormData(f).entries());data.tenantId=TENANT_ID;statusBox.textContent='Отправляем заявку…';try{const r=await fetch(API+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();statusBox.textContent=j.message||j.error||'Не удалось отправить заявку.';if(r.ok)f.reset()}catch(e){statusBox.textContent='Не удалось связаться с сервером. Попробуйте позже.'}});
 </script>
 </body></html>
