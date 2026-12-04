@@ -53,3 +53,84 @@ test('verified payment-status polling can recover tenant activation if webhook d
   assert.match(source, /payment\.status === 'succeeded' && payment\.paid === true && validOrder/);
   assert.match(source, /callGoogleScript\('activateTenant', \{orderId,paymentId:payment\.id\}\)/);
 });
+
+
+test('Google Apps Script automatically creates, activates and resolves a company profile', () => {
+  const sheets = new Map();
+  function makeSheet(name) {
+    const rows = [];
+    return {
+      name, rows,
+      getLastRow() { return rows.length; },
+      appendRow(row) { rows.push(row.slice()); },
+      setFrozenRows() {},
+      getRange(row, column) {
+        return {
+          getValue() { return rows[row - 1]?.[column - 1] ?? ''; },
+          setValue(value) {
+            while (rows.length < row) rows.push([]);
+            rows[row - 1][column - 1] = value;
+          },
+          createTextFinder(value) {
+            return {
+              matchEntireCell() { return this; },
+              findNext() {
+                for (let i = 1; i < rows.length; i++) {
+                  if (String(rows[i][column - 1]) === String(value)) return { getRow: () => i + 1 };
+                }
+                return null;
+              }
+            };
+          }
+        };
+      }
+    };
+  }
+  const spreadsheet = {
+    getSheetByName(name) { return sheets.get(name) || null; },
+    insertSheet(name) { const sheet = makeSheet(name); sheets.set(name, sheet); return sheet; }
+  };
+  const context = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: key => key === 'LEAD_SECRET' ? 'test-secret' : '' }) },
+    SpreadsheetApp: { openById: () => spreadsheet },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput(value) { return { value, setMimeType() { return this; } }; }
+    },
+    console
+  };
+  vm.createContext(context);
+  const source = fs.readFileSync(path.join(root, 'google-apps-script.js'), 'utf8');
+  vm.runInContext(source, context);
+  function post(payload) {
+    const output = context.doPost({ postData: { contents: JSON.stringify({ secret: 'test-secret', ...payload }) } });
+    return JSON.parse(output.value);
+  }
+  const orderId = '123e4567-e89b-12d3-a456-426614174000';
+  const created = post({
+    action: 'createOrder', orderId, businessName: 'Тестовый бизнес',
+    businessInfo: 'Консультации и услуги', contactName: 'Тест',
+    contact: '+70000000000', website: 'https://example.test'
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.status, 'pending');
+  const activated = post({ action: 'activateTenant', orderId, paymentId: 'test-payment-id' });
+  assert.equal(activated.ok, true);
+  assert.equal(activated.status, 'active');
+  assert.equal(activated.tenantId, 'biz-' + orderId);
+  const resolved = post({ action: 'getTenant', tenantId: activated.tenantId });
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.tenant.businessName, 'Тестовый бизнес');
+  assert.equal(resolved.tenant.businessInfo, 'Консультации и услуги');
+  const repeated = post({ action: 'activateTenant', orderId, paymentId: 'test-payment-id' });
+  assert.equal(repeated.tenantId, activated.tenantId);
+  const lead = post({
+    action: 'saveLead', tenantId: activated.tenantId,
+    name: 'Посетитель', phone: '+71111111111',
+    service: 'Консультация', preferredTime: 'Завтра'
+  });
+  assert.equal(lead.ok, true);
+  assert.equal(lead.sheet, 'Заявки_' + activated.tenantId);
+  assert.equal(sheets.get('Заявки_' + activated.tenantId).getLastRow(), 2);
+});
