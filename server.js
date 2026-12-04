@@ -203,7 +203,7 @@ const server = http.createServer(async (req, res) => {
           amount:{value:'990.00',currency:'RUB'},
           capture:true,
           // Smart Payment: let YooKassa show the payment methods enabled for this shop.
-          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html'},
+          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
           description:'Пилотный месяц услуги «Линия»',
           metadata:{product:'liniya_pilot_month',price_rub:'990',order_id:orderId}
         })
