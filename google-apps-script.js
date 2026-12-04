@@ -1,46 +1,138 @@
-// Google Apps Script для записи заявок в Google Таблицу.
-// Перед публикацией замените SECRET на длинную случайную строку.
-// Эту же строку нужно будет указать в Render как LEAD_SECRET.
+// Google Apps Script для «Линии»: заявки и автоматизация подключения компаний.
+// После вставки укажите тот же секрет, что и LEAD_SECRET в Render,
+// затем разверните как веб-приложение с доступом «Все».
 const SECRET = 'ЗАМЕНИТЕ_НА_СЛУЧАЙНУЮ_ДЛИННУЮ_СТРОКУ_И_ТАКУЮ_ЖЕ_УКАЖИТЕ_В_RENDER_LEAD_SECRET';
 const SHEET_ID = '1-ZTrxroj8yx41aFcQtl1uHur7t8MVGYCY6l7ZLbQ4Z4';
-const SHEET_NAME = 'Заявки';
+const LEADS_SHEET = 'Заявки';
+const ORDERS_SHEET = 'Заказы';
+const COMPANIES_SHEET = 'Компании';
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
   try {
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!SECRET || SECRET.startsWith('ЗАМЕНИТЕ_') || data.secret !== SECRET) {
       return json({ ok: false, error: 'Unauthorized' });
     }
-
-    const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
       const ss = SpreadsheetApp.openById(SHEET_ID);
-      let sheet = ss.getSheetByName(SHEET_NAME);
-      if (!sheet) {
-        sheet = ss.insertSheet(SHEET_NAME);
-        sheet.appendRow(['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
-        sheet.setFrozenRows(1);
-      }
-      sheet.appendRow([
-        safeCell(data.createdAt || new Date().toISOString()),
-        safeCell(data.name),
-        safeCell(data.phone),
-        safeCell(data.service),
-        safeCell(data.preferredTime)
-      ]);
+      const action = String(data.action || 'saveLead');
+      if (action === 'saveLead') return saveLead(ss, data);
+      if (action === 'createOrder') return createOrder(ss, data);
+      if (action === 'activateTenant') return activateTenant(ss, data);
+      if (action === 'getTenant') return getTenant(ss, data);
+      return json({ ok: false, error: 'Unknown action' });
     } finally {
       lock.releaseLock();
     }
-    return json({ ok: true });
   } catch (err) {
     console.error(err);
-    return json({ ok: false, error: 'Save failed' });
+    return json({ ok: false, error: 'Request failed' });
   }
 }
 
+function saveLead(ss, data) {
+  const sheet = getSheet(ss, LEADS_SHEET, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
+  sheet.appendRow([
+    safeCell(data.createdAt || new Date().toISOString()),
+    safeCell(data.name), safeCell(data.phone), safeCell(data.service), safeCell(data.preferredTime)
+  ]);
+  return json({ ok: true });
+}
+
+function createOrder(ss, data) {
+  const orderId = String(data.orderId || '');
+  if (!/^[a-z0-9-]{12,80}$/i.test(orderId)) return json({ ok: false, error: 'Invalid orderId' });
+  const required = ['businessName', 'businessInfo', 'contactName', 'contact'];
+  for (let i = 0; i < required.length; i++) {
+    if (!String(data[required[i]] || '').trim()) return json({ ok: false, error: 'Missing ' + required[i] });
+  }
+  const sheet = getSheet(ss, ORDERS_SHEET, [
+    'Дата', 'Заказ', 'Статус', 'Компания', 'Контактное лицо', 'Контакт',
+    'Описание бизнеса', 'Ссылка на сайт', 'Платёж', 'Tenant ID'
+  ]);
+  if (findRow(sheet, 2, orderId)) return json({ ok: true, orderId: orderId, existing: true });
+  sheet.appendRow([
+    new Date().toISOString(), safeCell(orderId), 'Ожидает оплаты',
+    safeCell(data.businessName), safeCell(data.contactName), safeCell(data.contact),
+    safeCell(data.businessInfo), safeCell(data.website), '', ''
+  ]);
+  return json({ ok: true, orderId: orderId, status: 'pending' });
+}
+
+function activateTenant(ss, data) {
+  const orderId = String(data.orderId || '');
+  const paymentId = String(data.paymentId || '');
+  if (!orderId || !paymentId) return json({ ok: false, error: 'Missing order or payment' });
+  const orders = getSheet(ss, ORDERS_SHEET, [
+    'Дата', 'Заказ', 'Статус', 'Компания', 'Контактное лицо', 'Контакт',
+    'Описание бизнеса', 'Ссылка на сайт', 'Платёж', 'Tenant ID'
+  ]);
+  const row = findRow(orders, 2, orderId);
+  if (!row) return json({ ok: false, error: 'Order not found' });
+  const currentStatus = String(orders.getRange(row, 3).getValue());
+  if (currentStatus === 'Активирован') {
+    return json({ ok: true, status: 'active', tenantId: String(orders.getRange(row, 10).getValue()) });
+  }
+  const tenantId = 'biz-' + orderId.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 48);
+  const companies = getSheet(ss, COMPANIES_SHEET, [
+    'Дата активации', 'Tenant ID', 'Статус', 'Компания', 'Контактное лицо',
+    'Контакт', 'Описание бизнеса', 'Сайт', 'Платёж'
+  ]);
+  if (!findRow(companies, 2, tenantId)) {
+    companies.appendRow([
+      new Date().toISOString(), safeCell(tenantId), 'Активен',
+      orders.getRange(row, 4).getValue(), orders.getRange(row, 5).getValue(),
+      orders.getRange(row, 6).getValue(), orders.getRange(row, 7).getValue(),
+      orders.getRange(row, 8).getValue(), safeCell(paymentId)
+    ]);
+  }
+  orders.getRange(row, 3).setValue('Активирован');
+  orders.getRange(row, 9).setValue(safeCell(paymentId));
+  orders.getRange(row, 10).setValue(safeCell(tenantId));
+  return json({ ok: true, status: 'active', tenantId: tenantId });
+}
+
+function getTenant(ss, data) {
+  const tenantId = String(data.tenantId || '');
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(tenantId)) return json({ ok: false, error: 'Invalid tenantId' });
+  const sheet = getSheet(ss, COMPANIES_SHEET, [
+    'Дата активации', 'Tenant ID', 'Статус', 'Компания', 'Контактное лицо',
+    'Контакт', 'Описание бизнеса', 'Сайт', 'Платёж'
+  ]);
+  const row = findRow(sheet, 2, tenantId);
+  if (!row || String(sheet.getRange(row, 3).getValue()) !== 'Активен') return json({ ok: false, error: 'Tenant not found' });
+  return json({
+    ok: true, tenant: {
+      id: tenantId,
+      businessName: String(sheet.getRange(row, 4).getValue()),
+      businessInfo: String(sheet.getRange(row, 7).getValue()),
+      website: String(sheet.getRange(row, 8).getValue()),
+      status: 'active'
+    }
+  });
+}
+
+function getSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function findRow(sheet, column, value) {
+  if (sheet.getLastRow() < 2) return 0;
+  const found = sheet.getRange(2, column, sheet.getLastRow() - 1, 1)
+    .createTextFinder(String(value)).matchEntireCell(true).findNext();
+  return found ? found.getRow() : 0;
+}
+
 function safeCell(value) {
-  const valueText = String(value == null ? '' : value).slice(0, 500);
+  const valueText = String(value == null ? '' : value).slice(0, 2000);
   return /^[=+@\\-]/.test(valueText) ? "'" + valueText : valueText;
 }
 
