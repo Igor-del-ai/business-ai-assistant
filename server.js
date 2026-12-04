@@ -253,11 +253,29 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(response.status === 404 ? 404 : 502, {'Content-Type':'application/json'});
         return res.end(JSON.stringify({error:response.status === 404 ? 'Платёж не найден' : 'Не удалось проверить статус оплаты'}));
       }
-      res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,currency:payment.amount?.currency}));
+      let activation = null;
+      const orderId = String(payment.metadata?.order_id || '');
+      const validOrder = payment.amount?.currency === 'RUB' &&
+        payment.amount?.value === '990.00' &&
+        payment.metadata?.product === 'liniya_pilot_month' &&
+        /^[0-9a-f-]{36}$/i.test(orderId);
+      // Recovery path: if YooKassa's webhook was delayed or missed, activate
+      // only after this endpoint independently verifies the successful payment.
+      if (payment.status === 'succeeded' && payment.paid === true && validOrder) {
+        if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) throw new Error('Tenant activation is not configured');
+        activation = await callGoogleScript('activateTenant', {orderId,paymentId:payment.id});
+        if (activation.status !== 'active' || !activation.tenantId) throw new Error('Tenant activation failed');
+      }
+      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({
+        status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,
+        currency:payment.amount?.currency,tenantId:activation?.tenantId || null,
+        activated:activation?.status === 'active'
+      }));
     } catch (e) {
+      console.error('Payment status or activation failed:', String(e.message || e).slice(0,160));
       res.writeHead(502, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({error:'Не удалось проверить статус оплаты'}));
+      return res.end(JSON.stringify({error:'Не удалось проверить оплату и активацию'}));
     }
   }
   if (req.url === '/api/yookassa-webhook' && req.method === 'POST') {
