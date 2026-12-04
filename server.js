@@ -37,7 +37,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { console.log('CORS preflight:', req.headers.origin || 'no-origin', req.url); res.writeHead(204); return res.end(); }
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
-    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq'}));
+    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true'}));
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -259,9 +259,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({answer,mode:'ai'}));
     } catch (e) {
-      console.error('Groq chat request failed:', String(e.message || e).slice(0,300));
-      res.writeHead(502, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({error:'Не удалось получить ответ ИИ. Попробуйте позже.'}));
+      console.error('Groq chat request failed; using safe FAQ fallback:', String(e.message || e).slice(0,300));
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({answer:freeAnswer(message),mode:'fallback_faq',notice:'ИИ временно недоступен; показан справочный ответ.'}));
     }
   }
   res.writeHead(404, {'Content-Type':'application/json'});
