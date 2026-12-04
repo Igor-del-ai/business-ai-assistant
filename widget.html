@@ -34,6 +34,11 @@ const messages=document.getElementById('messages'),statusBox=document.getElement
     if(!r.ok)throw new Error('Tenant unavailable');
     document.querySelector('header').textContent='Онлайн-помощник — '+info.businessName;
     document.getElementById('privacyLink').href=info.privacyUrl;
+    if(TENANT_ID==='demo'){
+      document.getElementById('showLead').disabled=true;
+      document.getElementById('showLead').textContent='Заявки доступны после подключения';
+      statusBox.textContent='Демонстрационный режим: чат показывает пример ответов. Чтобы принимать заявки посетителей, нужен активный профиль компании.';
+    }
   }catch(e){
     document.querySelector('header').textContent='Помощник временно недоступен';
     statusBox.textContent='Не удалось загрузить настройки компании. Обратитесь к владельцу сайта.';
@@ -42,10 +47,10 @@ const messages=document.getElementById('messages'),statusBox=document.getElement
   }
 })();
 function bubble(text,kind){const d=document.createElement('div');d.className='bubble '+(kind||'');d.textContent=text;messages.append(d);messages.scrollTop=messages.scrollHeight;return d}
-async function ask(q){if(!q.trim())return;bubble(q,'user');const b=bubble('Готовлю ответ…');try{const r=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,tenantId:TENANT_ID})});const j=await r.json();b.textContent=j.answer||j.error||'Ответ не получен.'}catch(e){b.textContent='Сервис временно недоступен. Попробуйте позже.'}}
+async function ask(q){if(!q.trim())return;bubble(q,'user');const b=bubble('Готовлю ответ…');try{const r=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,tenantId:TENANT_ID})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Ошибка сервера');b.textContent=j.answer||'Ответ не получен.'}catch(e){b.textContent='Сервис временно недоступен. Попробуйте позже.'}}
 document.getElementById('chat').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('question');ask(i.value);i.value=''});
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.q)));
 document.getElementById('showLead').addEventListener('click',()=>{document.getElementById('lead').style.display='grid'});
-document.getElementById('lead').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const data=Object.fromEntries(new FormData(f).entries());data.tenantId=TENANT_ID;statusBox.textContent='Отправляем заявку…';try{const r=await fetch(API+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();statusBox.textContent=j.message||j.error||'Не удалось отправить заявку.';if(r.ok)f.reset()}catch(e){statusBox.textContent='Не удалось связаться с сервером. Попробуйте позже.'}});
+document.getElementById('lead').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const submit=f.querySelector('button');if(submit)submit.disabled=true;const data=Object.fromEntries(new FormData(f).entries());data.tenantId=TENANT_ID;statusBox.textContent='Отправляем заявку…';try{const r=await fetch(API+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Не удалось отправить заявку.');statusBox.textContent=j.message||'Заявка отправлена.';f.reset()}catch(e){statusBox.textContent=e.message||'Не удалось связаться с сервером. Попробуйте позже.'}finally{if(submit)submit.disabled=false}});
 </script>
 </body></html>
