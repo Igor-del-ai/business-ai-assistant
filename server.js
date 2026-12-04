@@ -10,6 +10,45 @@ const allowedOrigin = process.env.ALLOWED_ORIGIN || 'https://business-ai-assista
 const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
 const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
+const DEFAULT_TENANT_ID = process.env.DEFAULT_TENANT_ID || 'demo';
+
+function loadTenantConfigs() {
+  let parsed = {};
+  try {
+    parsed = JSON.parse(process.env.TENANTS_JSON || '{}');
+  } catch (_) {
+    console.error('TENANTS_JSON is invalid JSON; named tenant routing is disabled.');
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const result = {};
+  for (const [id, item] of Object.entries(parsed)) {
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(id) || !item || typeof item !== 'object') continue;
+    let scriptUrl = '';
+    try {
+      const u = new URL(String(item.googleScriptUrl || ''));
+      if (u.protocol === 'https:' && u.hostname === 'script.google.com' && u.pathname.includes('/macros/s/')) scriptUrl = u.toString();
+    } catch (_) {}
+    const businessName = String(item.businessName || '').trim().slice(0,120);
+    const businessInfo = String(item.businessInfo || '').trim().slice(0,12000);
+    const leadSecret = String(item.leadSecret || '');
+    if (!businessName || !businessInfo || !scriptUrl || leadSecret.length < 24) continue;
+    result[id] = { id, businessName, businessInfo, googleScriptUrl:scriptUrl, leadSecret };
+  }
+  return result;
+}
+const TENANTS = loadTenantConfigs();
+function resolveTenant(id) {
+  if (!id || id === DEFAULT_TENANT_ID) {
+    return { id:DEFAULT_TENANT_ID, businessName:BUSINESS_NAME, businessInfo:BUSINESS_INFO,
+      googleScriptUrl:GOOGLE_SCRIPT_URL, leadSecret:LEAD_SECRET, isDefault:true };
+  }
+  return TENANTS[id] || null;
+}
+function safeTenantAnswer(tenant) {
+  return 'Здравствуйте! Я онлайн-помощник компании «' + tenant.businessName +
+    '». Сейчас интеллектуальные ответы временно недоступны. Чтобы получить точную консультацию, оставьте заявку через форму на сайте.';
+}
 
 // Lightweight per-instance abuse protection for the current single-client pilot.
 // Limits reset on restart/deploy; use a shared store before scaling to multiple instances.
@@ -74,7 +113,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/api/create-payment' && enforceRateLimit(req, res, 'payment', 5, 10 * 60 * 1000)) return;
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
-    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true'}));
+    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -239,6 +278,8 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
     let body;
     try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
+    const tenant = resolveTenant(String(body.tenantId || DEFAULT_TENANT_ID));
+    if (!tenant) { res.writeHead(404, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
     const name = String(body.name || '').trim().slice(0,100);
     const phone = String(body.phone || '').trim().slice(0,40);
     const service = String(body.service || '').trim().slice(0,200);
@@ -246,12 +287,12 @@ const server = http.createServer(async (req, res) => {
     const personalDataConsent = body.personalDataConsent === 'yes';
     if (!name || !phone) { console.warn('Lead rejected: required fields missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Укажите имя и телефон'})); }
     if (!personalDataConsent) { console.warn('Lead rejected: consent missing'); res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Для отправки заявки необходимо согласие на обработку персональных данных'})); }
-    if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) { console.error('Lead storage configuration missing:', JSON.stringify({scriptUrlConfigured:Boolean(GOOGLE_SCRIPT_URL),secretConfigured:Boolean(LEAD_SECRET)})); res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
+    if (!tenant.googleScriptUrl || !tenant.leadSecret) { console.error('Lead storage configuration missing for tenant:', tenant.id); res.writeHead(503, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Приём заявок ещё не подключён владельцем'})); }
     try {
-      const response = await fetch(GOOGLE_SCRIPT_URL, {
+      const response = await fetch(tenant.googleScriptUrl, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({secret:LEAD_SECRET,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
+        body:JSON.stringify({secret:tenant.leadSecret,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
       });
       const responseText = await response.text();
       let result;
@@ -274,18 +315,20 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) { raw += chunk; if (raw.length > 20000) break; }
     let body;
     try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
+    const tenant = resolveTenant(String(body.tenantId || DEFAULT_TENANT_ID));
+    if (!tenant) { res.writeHead(404, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
     const message = String(body.message || '').trim();
     if (!message || message.length > 1500) { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Введите вопрос до 1500 символов'})); }
     if (!API_KEY) {
       res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({answer:freeAnswer(message), mode:'free_faq'}));
+      return res.end(JSON.stringify({answer:tenant.isDefault ? freeAnswer(message) : safeTenantAnswer(tenant), mode:'free_faq'}));
     }
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method:'POST',
         headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
         body:JSON.stringify({model:MODEL,temperature:0.3,max_tokens:450,messages:[
-          {role:'system',content:'Ты вежливый ИИ-помощник бизнеса «'+BUSINESS_NAME+'». Факты о бизнесе бери только из этих сведений: '+BUSINESS_INFO+'. Не выдумывай цены, адреса, наличие свободного времени, гарантии, правила и другие факты. Если пользователь спрашивает о неизвестном факте, честно скажи, что это нужно уточнить у администратора. Но если пользователь просит придумать идеи, акции, рекламные тексты, сценарии, советы или варианты развития, свободно предлагай творческие варианты и явно помечай их как идеи, а не как уже действующие предложения компании. Отвечай на общие вопросы и выполняй творческие задачи, не ограничиваясь прайсом. Не запрашивай платёжные данные, пароли и коды. Пиши по-русски ясно и по делу.'},
+          {role:'system',content:'Ты вежливый ИИ-помощник бизнеса «'+tenant.businessName+'». Факты о бизнесе бери только из этих сведений: '+tenant.businessInfo+'. Не выдумывай цены, адреса, наличие свободного времени, гарантии, правила и другие факты. Если пользователь спрашивает о неизвестном факте, честно скажи, что это нужно уточнить у администратора. Но если пользователь просит придумать идеи, акции, рекламные тексты, сценарии, советы или варианты развития, свободно предлагай творческие варианты и явно помечай их как идеи, а не как уже действующие предложения компании. Отвечай на общие вопросы и выполняй творческие задачи, не ограничиваясь прайсом. Не запрашивай платёжные данные, пароли и коды. Пиши по-русски ясно и по делу.'},
           {role:'user',content:message}
         ]})
       });
@@ -298,7 +341,7 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       console.error('Groq chat request failed; using safe FAQ fallback:', String(e.message || e).slice(0,300));
       res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({answer:freeAnswer(message),mode:'fallback_faq',notice:'ИИ временно недоступен; показан справочный ответ.'}));
+      return res.end(JSON.stringify({answer:tenant.isDefault ? freeAnswer(message) : safeTenantAnswer(tenant),mode:'fallback_faq',notice:'ИИ временно недоступен; показан безопасный ответ.'}));
     }
   }
   res.writeHead(404, {'Content-Type':'application/json'});
