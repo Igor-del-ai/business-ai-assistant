@@ -20,16 +20,17 @@
       const response=await fetch('https://liniya-ai-api.onrender.com/api/payment-status?payment_id='+encodeURIComponent(paymentId));
       const data=await response.json();
       if(response.ok && data.status==='succeeded' && data.paid===true){
+        const verifiedTenantId = tenantId || data.tenantId;
         statusEl.textContent='Оплата подтверждена';
         detailsEl.textContent='ЮKassa подтвердила успешный платёж. Проверяем активацию профиля компании…';
-        if(tenantId){
+        if(verifiedTenantId){
           for(let n=0;n<8;n++){
             try{
-              const tr=await fetch('https://liniya-ai-api.onrender.com/api/tenant-info?tenant='+encodeURIComponent(tenantId),{cache:'no-store'});
+              const tr=await fetch('https://liniya-ai-api.onrender.com/api/tenant-info?tenant='+encodeURIComponent(verifiedTenantId),{cache:'no-store'});
               const ti=await tr.json();
-              if(tr.ok && ti.id===tenantId){
-                document.getElementById('tenantId').textContent=tenantId;
-                document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+tenantId+'" defer><\/script>';
+              if(tr.ok && ti.id===verifiedTenantId){
+                document.getElementById('tenantId').textContent=verifiedTenantId;
+                document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+verifiedTenantId+'" defer><\/script>';
                 document.getElementById('activation').hidden=false;
                 detailsEl.textContent='Оплата и активация подтверждены. Код ниже подключает помощника вашей компании.';
                 sessionStorage.removeItem('liniya_payment_id');
