@@ -50,6 +50,34 @@ function resolveTenant(id) {
   }
   return TENANTS[id] || null;
 }
+async function callGoogleScript(action, payload) {
+  if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) throw new Error('Google Apps Script is not configured');
+  const response = await fetch(GOOGLE_SCRIPT_URL, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({secret:LEAD_SECRET, action, ...payload})
+  });
+  const raw = await response.text();
+  let result;
+  try { result = JSON.parse(raw); } catch (_) { throw new Error('Google Apps Script returned invalid JSON'); }
+  if (!response.ok || !result || result.ok !== true) throw new Error('Google Apps Script action failed: ' + String(result && result.error || response.status));
+  return result;
+}
+async function resolveTenantAsync(id) {
+  const local = resolveTenant(id);
+  if (local || !id || id === DEFAULT_TENANT_ID) return local;
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) return null;
+  try {
+    const result = await callGoogleScript('getTenant', {tenantId:id});
+    const item = result.tenant;
+    if (!item || item.status !== 'active' || !item.businessName || !item.businessInfo) return null;
+    return {id:item.id,businessName:String(item.businessName).slice(0,120),
+      businessInfo:String(item.businessInfo).slice(0,12000),googleScriptUrl:GOOGLE_SCRIPT_URL,
+      leadSecret:LEAD_SECRET,privacyUrl:allowedOrigin+'/privacy.html',isDefault:false};
+  } catch (e) {
+    console.error('Tenant lookup failed:', String(e.message || e).slice(0,160));
+    return null;
+  }
+}
 function safeTenantAnswer(tenant) {
   return 'Здравствуйте! Я онлайн-помощник компании «' + tenant.businessName +
     '». Сейчас интеллектуальные ответы временно недоступны. Чтобы получить точную консультацию, оставьте заявку через форму на сайте.';
@@ -122,7 +150,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.url.startsWith('/api/tenant-info') && req.method === 'GET') {
     const tenantId = new URL(req.url, 'http://localhost').searchParams.get('tenant') || DEFAULT_TENANT_ID;
-    const tenant = resolveTenant(tenantId);
+    const tenant = await resolveTenantAsync(tenantId);
     if (!tenant) { res.writeHead(404, {'Content-Type':'application/json','Cache-Control':'no-store'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
     return res.end(JSON.stringify({id:tenant.id,businessName:tenant.businessName,privacyUrl:tenant.privacyUrl}));
@@ -141,6 +169,28 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({error:'Приём оплаты ещё не настроен'}));
     }
     try {
+      let rawOrder = '';
+      for await (const chunk of req) { rawOrder += chunk; if (rawOrder.length > 16000) break; }
+      let order;
+      try { order = JSON.parse(rawOrder || '{}'); } catch (_) {
+        res.writeHead(400, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Некорректные данные заказа'}));
+      }
+      const businessName = String(order.businessName || '').trim().slice(0,120);
+      const businessInfo = String(order.businessInfo || '').trim().slice(0,12000);
+      const contactName = String(order.contactName || '').trim().slice(0,100);
+      const contact = String(order.contact || '').trim().slice(0,120);
+      const website = String(order.website || '').trim().slice(0,300);
+      if (!businessName || !businessInfo || !contactName || !contact) {
+        res.writeHead(400, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Заполните название компании, описание, имя и контакт'}));
+      }
+      if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) {
+        res.writeHead(503, {'Content-Type':'application/json'});
+        return res.end(JSON.stringify({error:'Автоматическое подключение пока не настроено. Заказ не оплачен.'}));
+      }
+      const orderId = require('node:crypto').randomUUID();
+      await callGoogleScript('createOrder', {orderId,businessName,businessInfo,contactName,contact,website});
       const paymentIdempotenceKey = require('node:crypto').randomUUID();
       const response = await fetch('https://api.yookassa.ru/v3/payments', {
         method:'POST',
@@ -153,9 +203,9 @@ const server = http.createServer(async (req, res) => {
           amount:{value:'990.00',currency:'RUB'},
           capture:true,
           // Smart Payment: let YooKassa show the payment methods enabled for this shop.
-          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html'},
+          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
           description:'Пилотный месяц услуги «Линия»',
-          metadata:{product:'liniya_pilot_month',price_rub:'990'}
+          metadata:{product:'liniya_pilot_month',price_rub:'990',order_id:orderId}
         })
       });
       const payment = await response.json();
@@ -173,7 +223,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({error:'Не удалось создать платёж. Попробуйте позже.'}));
       }
       res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({confirmationUrl,paymentId:payment.id}));
+      return res.end(JSON.stringify({confirmationUrl,paymentId:payment.id,orderId,tenantId:'biz-'+orderId.toLowerCase()}));
     } catch (e) {
       console.error('YooKassa request error:', e.message);
       res.writeHead(502, {'Content-Type':'application/json'});
@@ -203,11 +253,29 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(response.status === 404 ? 404 : 502, {'Content-Type':'application/json'});
         return res.end(JSON.stringify({error:response.status === 404 ? 'Платёж не найден' : 'Не удалось проверить статус оплаты'}));
       }
-      res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,currency:payment.amount?.currency}));
+      let activation = null;
+      const orderId = String(payment.metadata?.order_id || '');
+      const validOrder = payment.amount?.currency === 'RUB' &&
+        payment.amount?.value === '990.00' &&
+        payment.metadata?.product === 'liniya_pilot_month' &&
+        /^[0-9a-f-]{36}$/i.test(orderId);
+      // Recovery path: if YooKassa's webhook was delayed or missed, activate
+      // only after this endpoint independently verifies the successful payment.
+      if (payment.status === 'succeeded' && payment.paid === true && validOrder) {
+        if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) throw new Error('Tenant activation is not configured');
+        activation = await callGoogleScript('activateTenant', {orderId,paymentId:payment.id});
+        if (activation.status !== 'active' || !activation.tenantId) throw new Error('Tenant activation failed');
+      }
+      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({
+        status:payment.status,paid:payment.paid===true,amount:payment.amount?.value,
+        currency:payment.amount?.currency,tenantId:activation?.tenantId || null,
+        activated:activation?.status === 'active'
+      }));
     } catch (e) {
+      console.error('Payment status or activation failed:', String(e.message || e).slice(0,160));
       res.writeHead(502, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({error:'Не удалось проверить статус оплаты'}));
+      return res.end(JSON.stringify({error:'Не удалось проверить оплату и активацию'}));
     }
   }
   if (req.url === '/api/yookassa-webhook' && req.method === 'POST') {
@@ -252,27 +320,17 @@ const server = http.createServer(async (req, res) => {
           'description:', providerDescription);
         throw new Error('Payment verification failed');
       }
+      const orderId = String(payment.metadata?.order_id || '');
       const validOrder = payment.amount?.currency === 'RUB' &&
         payment.amount?.value === '990.00' &&
-        payment.metadata?.product === 'liniya_pilot_month';
+        payment.metadata?.product === 'liniya_pilot_month' &&
+        /^[0-9a-f-]{36}$/i.test(orderId);
       if (notice.event === 'payment.succeeded' && payment.status === 'succeeded' &&
           payment.paid === true && validOrder) {
         if (!GOOGLE_SCRIPT_URL || !LEAD_SECRET) throw new Error('Payment sheet storage is not configured');
-        const saved = await fetch(GOOGLE_SCRIPT_URL, {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            secret:LEAD_SECRET,
-            name:'Оплата Линия',
-            phone:payment.id,
-            service:'Пилотный месяц услуги «Линия»',
-            preferredTime:'Оплачен: 990 RUB',
-            createdAt:payment.created_at || new Date().toISOString()
-          })
-        });
-        const savedResult = await saved.json();
-        if (!saved.ok || !savedResult.ok) throw new Error('Payment sheet storage failed');
-        console.log('Verified YooKassa payment saved to Google Sheet:', payment.id);
+        const activation = await callGoogleScript('activateTenant', {orderId,paymentId:payment.id});
+        if (activation.status !== 'active' || !activation.tenantId) throw new Error('Tenant activation failed');
+        console.log('Verified YooKassa payment activated tenant:', activation.tenantId);
       } else {
         console.log('YooKassa notification verified, not a completed valid order:', payment.id, payment.status);
       }
@@ -290,7 +348,7 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) { raw += chunk; if (raw.length > 12000) break; }
     let body;
     try { body = JSON.parse(raw); } catch { res.writeHead(400, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Некорректный запрос'})); }
-    const tenant = resolveTenant(String(body.tenantId || DEFAULT_TENANT_ID));
+    const tenant = await resolveTenantAsync(String(body.tenantId || DEFAULT_TENANT_ID));
     if (!tenant) { res.writeHead(404, {'Content-Type':'application/json'}); return res.end(JSON.stringify({error:'Компания не найдена'})); }
     const name = String(body.name || '').trim().slice(0,100);
     const phone = String(body.phone || '').trim().slice(0,40);
@@ -304,7 +362,7 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch(tenant.googleScriptUrl, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({secret:tenant.leadSecret,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
+        body:JSON.stringify({secret:tenant.leadSecret,tenantId:tenant.id,name,phone,service,preferredTime,createdAt:new Date().toISOString()})
       });
       const responseText = await response.text();
       let result;

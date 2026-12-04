@@ -1,7 +1,7 @@
 // Google Apps Script для «Линии»: заявки и автоматизация подключения компаний.
 // После вставки укажите тот же секрет, что и LEAD_SECRET в Render,
 // затем разверните как веб-приложение с доступом «Все».
-const SECRET = 'ЗАМЕНИТЕ_НА_СЛУЧАЙНУЮ_ДЛИННУЮ_СТРОКУ_И_ТАКУЮ_ЖЕ_УКАЖИТЕ_В_RENDER_LEAD_SECRET';
+const SECRET = PropertiesService.getScriptProperties().getProperty('LEAD_SECRET') || '';
 const SHEET_ID = '1-ZTrxroj8yx41aFcQtl1uHur7t8MVGYCY6l7ZLbQ4Z4';
 const LEADS_SHEET = 'Заявки';
 const ORDERS_SHEET = 'Заказы';
@@ -33,12 +33,15 @@ function doPost(e) {
 }
 
 function saveLead(ss, data) {
-  const sheet = getSheet(ss, LEADS_SHEET, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
+  const tenantId = String(data.tenantId || 'demo');
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(tenantId)) return json({ ok:false, error:'Invalid tenantId' });
+  const sheetName = tenantId === 'demo' ? LEADS_SHEET : (LEADS_SHEET + '_' + tenantId);
+  const sheet = getSheet(ss, sheetName, ['Дата', 'Имя', 'Телефон / контакт', 'Сфера / услуга', 'Запрос']);
   sheet.appendRow([
     safeCell(data.createdAt || new Date().toISOString()),
     safeCell(data.name), safeCell(data.phone), safeCell(data.service), safeCell(data.preferredTime)
   ]);
-  return json({ ok: true });
+  return json({ ok: true, tenantId:tenantId, sheet:sheetName });
 }
 
 function createOrder(ss, data) {
