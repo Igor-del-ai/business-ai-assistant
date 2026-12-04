@@ -7,7 +7,9 @@
 (async function(){
   const statusEl=document.getElementById('status');
   const detailsEl=document.getElementById('details');
-  const params=new URLSearchParams(location.search);\n  const paymentId=params.get('payment_id') || sessionStorage.getItem('liniya_payment_id');\n  const tenantId=params.get('tenant') || sessionStorage.getItem('liniya_tenant_id');
+  const params=new URLSearchParams(location.search);
+  const paymentId=params.get('payment_id') || sessionStorage.getItem('liniya_payment_id');
+  const tenantId=params.get('tenant') || sessionStorage.getItem('liniya_tenant_id');
   if(!paymentId){
     statusEl.textContent='Не удалось определить номер платежа';
     detailsEl.textContent='Не считайте оплату подтверждённой. Проверьте её статус в личном кабинете ЮKassa.';
@@ -20,10 +22,28 @@
       const data=await response.json();
       if(response.ok && data.status==='succeeded' && data.paid===true){
         statusEl.textContent='Оплата подтверждена';
-        detailsEl.textContent='ЮKassa подтвердила успешный платёж. Сохраните подтверждение об оплате.';
+        detailsEl.textContent='ЮKassa подтвердила успешный платёж. Проверяем активацию профиля компании…';
+        if(tenantId){
+          for(let n=0;n<8;n++){
+            try{
+              const tr=await fetch('https://liniya-ai-api.onrender.com/api/tenant-info?tenant='+encodeURIComponent(tenantId),{cache:'no-store'});
+              const ti=await tr.json();
+              if(tr.ok && ti.id===tenantId){
+                document.getElementById('tenantId').textContent=tenantId;
+                document.getElementById('embedCode').textContent='<script src="https://business-ai-assistant-ujae.onrender.com/widget.js" data-tenant="'+tenantId+'" defer><\\/script>';
+                document.getElementById('activation').hidden=false;
+                detailsEl.textContent='Оплата и активация подтверждены. Код ниже подключает помощника вашей компании.';
+                sessionStorage.removeItem('liniya_tenant_id');
+                return;
+              }
+            }catch(_){}
+            await new Promise(resolve=>setTimeout(resolve,2000));
+          }
+        }
+        detailsEl.textContent='Платёж подтверждён, но активация ещё не получена. Не оплачивайте повторно; обновите страницу через минуту.';
         return;
       }
-      if(response.ok && (data.status==='canceled')){
+      if(response.ok && data.status==='canceled'){
         statusEl.textContent='Платёж отменён';
         detailsEl.textContent='Оплата не прошла. Если списание отображается в банке, обратитесь в поддержку ЮKassa.';
         return;
