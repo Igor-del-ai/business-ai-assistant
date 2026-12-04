@@ -87,9 +87,14 @@ async function setupCheckout(){
   const liveButton=document.getElementById('livePayButton');
   const liveStatus=document.getElementById('livePayStatus');
   try{
-    const modeResponse=await fetch('https://liniya-ai-api.onrender.com/api/payment-mode',{cache:'no-store'});
-    const mode=await modeResponse.json();
-    if(!modeResponse.ok || !mode.credentialsConfigured)return;
+    let mode=null;
+    for(let attempt=0;attempt<6;attempt++){
+      const modeResponse=await fetch('https://liniya-ai-api.onrender.com/api/payment-mode',{cache:'no-store'});
+      mode=await modeResponse.json();
+      if(modeResponse.ok && mode.credentialsConfigured && mode.onboardingReady===true)break;
+      if(attempt<5)await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    if(!mode || !mode.credentialsConfigured || mode.onboardingReady!==true)return;
     if(mode.testMode===false && mode.livePaymentsEnabled===true){liveButton.hidden=false;liveStatus.hidden=false;}
   }catch(e){}
 }
