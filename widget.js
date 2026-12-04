@@ -1,6 +1,6 @@
 (function(){
   if(window.LiniyaWidgetLoaded)return;window.LiniyaWidgetLoaded=true;
-  var base='https://business-ai-assistant-ujae.onrender.com';
+  var base='https://liniya-ai-api.onrender.com';
   var embedScript=document.currentScript;
   var tenant=embedScript&&embedScript.getAttribute('data-tenant')||'demo';
   if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(tenant))tenant='demo';
