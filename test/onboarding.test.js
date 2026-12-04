@@ -18,7 +18,7 @@ test('inline browser scripts parse without syntax errors', () => {
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, file + ' should contain an inline script');
     scripts.forEach((match, index) => {
-      assert.doesNotThrow(() => new vm.Script(match[1], { filename:file + '#script-' + index }));
+      assert.doesNotThrow(() => new vm.Script(match[2], { filename:file + '#script-' + index }));
     });
   }
 });
