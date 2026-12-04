@@ -158,6 +158,9 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({id:tenant.id,businessName:tenant.businessName,privacyUrl:tenant.privacyUrl}));
   }
   if (req.url === '/api/payment-mode' && req.method === 'GET') {
+    // Retry the read-only Apps Script probe when startup verification has not completed
+    // or failed, so a transient cold start does not leave checkout disabled indefinitely.
+    if (!GOOGLE_SCRIPT_READY) await verifyGoogleAppsScriptConnection();
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
     return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',onboardingReady:GOOGLE_SCRIPT_READY}));
   }
