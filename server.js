@@ -233,6 +233,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(503, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({error:'Приём оплаты ещё не настроен'}));
     }
+    // Server-side readiness gate: never create a bill unless the live AI
+    // completion and the spreadsheet integration have both passed verification.
+    if (!GOOGLE_SCRIPT_READY) await verifyGoogleAppsScriptConnection();
+    if (!GROQ_READY) await verifyGroqConfiguration();
+    if (!GOOGLE_SCRIPT_READY || !GROQ_READY || !API_KEY || !GOOGLE_SCRIPT_URL || !LEAD_SECRET) {
+      res.writeHead(503, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({error:'Автоматическое подключение временно недоступно. Заказ и оплата не созданы. Попробуйте позже.'}));
+    }
     try {
       let rawOrder = '';
       for await (const chunk of req) { rawOrder += chunk; if (rawOrder.length > 16000) break; }
@@ -491,9 +499,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({answer,mode:'ai'}));
     } catch (e) {
-      console.error('Groq chat request failed; using safe FAQ fallback:', String(e.message || e).slice(0,300));
-      res.writeHead(200, {'Content-Type':'application/json'});
-      return res.end(JSON.stringify({answer:tenant.isDefault ? freeAnswer(message) : safeTenantAnswer(tenant),mode:'fallback_faq',notice:'ИИ временно недоступен; показан безопасный ответ.'}));
+      GROQ_READY = false;
+      console.error('Groq chat request failed:', String(e.message || e).slice(0,300));
+      res.writeHead(503, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({error:'ИИ временно недоступен. Попробуйте ещё раз через минуту.'}));
     }
   }
   res.writeHead(404, {'Content-Type':'application/json'});
@@ -501,21 +510,24 @@ const server = http.createServer(async (req, res) => {
 });
 async function verifyGroqConfiguration() {
   if (!API_KEY) {
+    GROQ_READY = false;
     console.error('Groq integration check: NOT CONFIGURED');
     return;
   }
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/models', {
-      headers:{'Authorization':'Bearer '+API_KEY},
-      signal:AbortSignal.timeout(10000)
+    // Verify a real completion, not just model-list access. This catches expired
+    // credits, unavailable models and generation failures before checkout is enabled.
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:8,messages:[{role:'user',content:'Ответь одним словом: OK'}]}),
+      signal:AbortSignal.timeout(12000)
     });
-    if (!response.ok) throw new Error('HTTP '+response.status);
     const result = await response.json();
-    if (!Array.isArray(result.data) || !result.data.some(item => item && item.id === MODEL)) {
-      throw new Error('Configured model unavailable');
-    }
+    const answer = result.choices?.[0]?.message?.content?.trim();
+    if (!response.ok || !answer) throw new Error('Completion probe failed: HTTP '+response.status);
     GROQ_READY = true;
-    console.log('Groq integration check: PASSED (API key accepted, configured model available)');
+    console.log('Groq integration check: PASSED (live completion probe succeeded)');
   } catch (e) {
     GROQ_READY = false;
     console.error('Groq integration check: FAILED - '+String(e.message || e).slice(0,120));
