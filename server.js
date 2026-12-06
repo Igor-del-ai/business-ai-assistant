@@ -520,12 +520,12 @@ async function verifyGroqConfiguration() {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method:'POST',
       headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:8,messages:[{role:'user',content:'Ответь одним словом: OK'}]}),
+      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:64,messages:[{role:'user',content:'Ответь кратко одним словом: OK'}]}),
       signal:AbortSignal.timeout(12000)
     });
     const result = await response.json();
     const answer = result.choices?.[0]?.message?.content?.trim();
-    if (!response.ok || !answer) throw new Error('Completion probe failed: HTTP '+response.status);
+    if (!response.ok || !answer) throw new Error('Completion probe failed: HTTP '+response.status+' '+String(result.error?.message || result.choices?.[0]?.finish_reason || 'empty completion').slice(0,100));
     GROQ_READY = true;
     console.log('Groq integration check: PASSED (live completion probe succeeded)');
   } catch (e) {
