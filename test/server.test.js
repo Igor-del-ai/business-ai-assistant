@@ -58,6 +58,16 @@ test('health reports API and lead storage status without secrets', async () => {
   assert.equal(JSON.stringify(data).includes('SECRET'), false);
 });
 
+test('checkout readiness stays closed unless AI and lead storage are verified', async () => {
+  const response = await fetch(base + '/api/payment-mode');
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.aiReady, false);
+  assert.equal(data.onboardingReady, false);
+  assert.equal(data.credentialsConfigured, false);
+  assert.equal(data.livePaymentsEnabled, false);
+});
+
 test('FAQ fallback answers the demo service question', async () => {
   const response = await fetch(base + '/api/chat', {
     method: 'POST',
