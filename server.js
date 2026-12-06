@@ -520,7 +520,7 @@ async function verifyGroqConfiguration() {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method:'POST',
       headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:64,messages:[{role:'user',content:'Ответь кратко одним словом: OK'}]}),
+      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:450,messages:[{role:'user',content:'Ответь кратко одним словом: OK'}]}),
       signal:AbortSignal.timeout(12000)
     });
     const result = await response.json();
