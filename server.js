@@ -150,7 +150,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/api/create-test-payment' && enforceRateLimit(req, res, 'test-payment', 2, 60 * 60 * 1000)) return;
   if (req.url === '/health' && req.method === 'GET') {
     res.writeHead(200, {'Content-Type':'application/json'});
-    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', aiConfigured:Boolean(API_KEY), aiProviderReady:GROQ_READY, aiModel:API_KEY ? MODEL : null, leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
+    return res.end(JSON.stringify({ok:true, mode: API_KEY ? 'ai' : 'free_faq', aiConfigured:Boolean(API_KEY), aiProviderReady:GROQ_READY, aiModel:API_KEY ? MODEL : null, leadStorageConfigured:Boolean(GOOGLE_SCRIPT_URL && LEAD_SECRET), onboardingReady:GOOGLE_SCRIPT_READY && GROQ_READY, paymentEnabled:process.env.PAYMENT_ENABLED==='true',tenantCount:Object.keys(TENANTS).length + 1}));
   }
   if (req.url.startsWith('/api/tenant-info') && req.method === 'GET') {
     const tenantId = new URL(req.url, 'http://localhost').searchParams.get('tenant') || DEFAULT_TENANT_ID;
@@ -163,8 +163,11 @@ const server = http.createServer(async (req, res) => {
     // Retry the read-only Apps Script probe when startup verification has not completed
     // or failed, so a transient cold start does not leave checkout disabled indefinitely.
     if (!GOOGLE_SCRIPT_READY) await verifyGoogleAppsScriptConnection();
+    if (!GROQ_READY) await verifyGroqConfiguration();
+    const aiReady = Boolean(API_KEY && GROQ_READY);
+    const onboardingReady = Boolean(GOOGLE_SCRIPT_READY && aiReady);
     res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'});
-    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',onboardingReady:GOOGLE_SCRIPT_READY}));
+    return res.end(JSON.stringify({testMode:PAYMENT_TEST_MODE,credentialsConfigured:Boolean(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY),livePaymentsEnabled:process.env.PAYMENT_ENABLED==='true',aiReady,onboardingReady}));
   }
   if (req.url === '/api/create-test-payment' && req.method === 'POST') {
     if (!TEST_ORDER_TOKEN || req.headers['x-test-order-token'] !== TEST_ORDER_TOKEN) {
