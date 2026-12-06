@@ -148,3 +148,26 @@ test('installed widget loads its iframe from the public static site', () => {
   assert.match(source, /frame\.src=frontend\+'\/widget\.html\?tenant='/);
   assert.doesNotMatch(source, /frame\.src=base\+'\/widget\.html/);
 });
+
+test('server refuses to create paid orders unless live AI and spreadsheet probes pass', () => {
+  const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(source, /Server-side readiness gate/);
+  assert.match(source, /if \(!GOOGLE_SCRIPT_READY\) await verifyGoogleAppsScriptConnection\(\)/);
+  assert.match(source, /if \(!GROQ_READY\) await verifyGroqConfiguration\(\)/);
+  assert.match(source, /!GOOGLE_SCRIPT_READY \|\| !GROQ_READY \|\| !API_KEY/);
+  assert.match(source, /Заказ и оплата не созданы/);
+});
+
+test('AI readiness requires a real generated completion, not only model-list access', () => {
+  const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(source, /live completion probe succeeded/);
+  assert.match(source, /api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.match(source, /result\.choices\?\.\[0\]\?\.message\?\.content/);
+});
+
+test('tenant AI errors are surfaced instead of returning a fake business answer', () => {
+  const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(source, /Groq chat request failed:/);
+  assert.match(source, /res\.writeHead\(503/);
+  assert.doesNotMatch(source, /Groq chat request failed; using safe FAQ fallback/);
+});
