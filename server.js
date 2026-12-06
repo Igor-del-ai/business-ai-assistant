@@ -485,7 +485,7 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method:'POST',
         headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({model:MODEL,temperature:0.3,max_tokens:450,messages:[
+        body:JSON.stringify({model:MODEL,temperature:0.3,max_tokens:450,include_reasoning:false,messages:[
           {role:'system',content:'Ты вежливый ИИ-помощник бизнеса «'+tenant.businessName+'». Факты о бизнесе бери только из этих сведений: '+tenant.businessInfo+'. Не выдумывай цены, адреса, наличие свободного времени, гарантии, правила и другие факты. Если пользователь спрашивает о неизвестном факте, честно скажи, что это нужно уточнить у администратора. Но если пользователь просит придумать идеи, акции, рекламные тексты, сценарии, советы или варианты развития, свободно предлагай творческие варианты и явно помечай их как идеи, а не как уже действующие предложения компании. Отвечай на общие вопросы и выполняй творческие задачи, не ограничиваясь прайсом. Не запрашивай платёжные данные, пароли и коды. Пиши по-русски ясно и по делу.'},
           {role:'user',content:message}
         ]})
@@ -520,7 +520,7 @@ async function verifyGroqConfiguration() {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method:'POST',
       headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:450,messages:[{role:'user',content:'Ответь кратко одним словом: OK'}]}),
+      body:JSON.stringify({model:MODEL,temperature:0,max_tokens:450,include_reasoning:false,messages:[{role:'user',content:'Ответь кратко одним словом: OK'}]}),
       signal:AbortSignal.timeout(12000)
     });
     const result = await response.json();
