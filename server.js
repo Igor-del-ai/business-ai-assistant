@@ -9,6 +9,8 @@ const GOOGLE_SCRIPT_URL = process.env.GOOGLE_SCRIPT_URL || '';
 const LEAD_SECRET = process.env.LEAD_SECRET || '';
 const TEST_ORDER_TOKEN = process.env.TEST_ORDER_TOKEN || '';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || 'https://business-ai-assistant-ujae.onrender.com';
+// Public origin used for payment return links; set this to the buyer's public HTTPS site.
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || allowedOrigin).replace(/\\/+$/, '');
 const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
 const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
@@ -198,7 +200,7 @@ const server = http.createServer(async (req, res) => {
         body:JSON.stringify({
           amount:{value:'20.00',currency:'RUB'},
           capture:true,
-          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
+          confirmation:{type:'redirect',return_url:PUBLIC_BASE_URL+'/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
           description:'Тестовая проверка оплаты и автоматической активации «Линия»',
           metadata:{product:'liniya_test_order',price_rub:'20',order_id:orderId}
         })
@@ -276,7 +278,7 @@ const server = http.createServer(async (req, res) => {
           amount:{value:'990.00',currency:'RUB'},
           capture:true,
           // Smart Payment: let YooKassa show the payment methods enabled for this shop.
-          confirmation:{type:'redirect',return_url:'https://business-ai-assistant-ujae.onrender.com/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
+          confirmation:{type:'redirect',return_url:PUBLIC_BASE_URL+'/payment-result.html?tenant='+encodeURIComponent('biz-'+orderId.toLowerCase())},
           description:'Пилотный месяц услуги «Линия»',
           metadata:{product:'liniya_pilot_month',price_rub:'990',order_id:orderId}
         })
