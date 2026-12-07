@@ -10,7 +10,7 @@ const LEAD_SECRET = process.env.LEAD_SECRET || '';
 const TEST_ORDER_TOKEN = process.env.TEST_ORDER_TOKEN || '';
 const allowedOrigin = process.env.ALLOWED_ORIGIN || 'https://business-ai-assistant-ujae.onrender.com';
 // Public origin used for payment return links; set this to the buyer's public HTTPS site.
-const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || allowedOrigin).replace(/\\/+$/, '');
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || allowedOrigin).replace(/\/+$/, '');
 const PAYMENT_TEST_MODE = process.env.PAYMENT_TEST_MODE === 'true';
 const YOOKASSA_SHOP_ID = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SHOP_ID || '') : (process.env.YOOKASSA_SHOP_ID || '');
 const YOOKASSA_SECRET_KEY = PAYMENT_TEST_MODE ? (process.env.TEST_YOOKASSA_SECRET_KEY || '') : (process.env.YOOKASSA_SECRET_KEY || '');
