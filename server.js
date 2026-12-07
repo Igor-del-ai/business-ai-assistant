@@ -390,7 +390,7 @@ const server = http.createServer(async (req, res) => {
           'event:', String(notice.event || '').slice(0,80),
           'paymentIdPrefix:', paymentId.slice(0,8),
           'notificationTest:', notice.object?.test === true,
-          'configuredShopMatchesExpected:', YOOKASSA_SHOP_ID === '1551271',
+          'shopIdConfigured:', Boolean(YOOKASSA_SHOP_ID),
           'parameter:', providerParameter,
           'description:', providerDescription);
         throw new Error('Payment verification failed');
