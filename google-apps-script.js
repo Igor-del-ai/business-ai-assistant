@@ -165,7 +165,7 @@ function findRow(sheet, column, value) {
 
 function safeCell(value) {
   const valueText = String(value == null ? '' : value).slice(0, 2000);
-  return /^[=+@\\-]/.test(valueText) ? "'" + valueText : valueText;
+  return /^[\\s\\u0000-\\u001f]*[=+@\\-]/.test(valueText) ? "'" + valueText : valueText;
 }
 
 function json(value) {
