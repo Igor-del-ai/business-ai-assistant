@@ -2,7 +2,7 @@
 // После вставки укажите тот же секрет, что и LEAD_SECRET в Render,
 // затем разверните как веб-приложение с доступом «Все».
 const SECRET = PropertiesService.getScriptProperties().getProperty('LEAD_SECRET') || '';
-const SHEET_ID = '1-ZTrxroj8yx41aFcQtl1uHur7t8MVGYCY6l7ZLbQ4Z4';
+const SHEET_ID = PropertiesService.getScriptProperties().getProperty('SHEET_ID') || '';
 const LEADS_SHEET = 'Заявки';
 const ORDERS_SHEET = 'Заказы';
 const COMPANIES_SHEET = 'Компании';
@@ -14,6 +14,7 @@ function doPost(e) {
     if (!SECRET || SECRET.startsWith('ЗАМЕНИТЕ_') || data.secret !== SECRET) {
       return json({ ok: false, error: 'Unauthorized' });
     }
+    if (!SHEET_ID) return json({ ok: false, error: 'Storage is not configured' });
     lock.waitLock(10000);
     try {
       const ss = SpreadsheetApp.openById(SHEET_ID);
