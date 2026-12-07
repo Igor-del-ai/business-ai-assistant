@@ -97,7 +97,7 @@ test('Google Apps Script automatically creates, activates and resolves a company
     insertSheet(name) { const sheet = makeSheet(name); sheets.set(name, sheet); return sheet; }
   };
   const context = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: key => key === 'LEAD_SECRET' ? 'test-secret' : '' }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: key => key === 'LEAD_SECRET' ? 'test-secret' : (key === 'SHEET_ID' ? 'test-sheet-id' : '') }) },
     SpreadsheetApp: { openById: () => spreadsheet },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: {
