@@ -17,7 +17,7 @@
 | Виджет | `widget.js`, `widget.html` | Встраиваемый скрипт и demo UI | Происхождение/права подтвердить |
 | Frontend | `index.html`, `offer.html`, `payment-result.html`, `forma-obratnoy-svyazi-dlya-sayta.html`, `sbor-zayavok-s-sayta.html`, `vidzhet-dlya-sayta-malogo-biznesa.html`, `reklama-onlayn-pomoshchnik-dlya-biznesa.html` | Главная, оплата, описание продукта и посадочные страницы | Происхождение/права подтвердить; домены и содержание адаптировать |
 | Демонстрационные страницы отраслей | `pomoshchnik-dlya-avtoservisa.html`, `pomoshchnik-dlya-barbershopa.html`, `pomoshchnik-dlya-dostavki.html`, `pomoshchnik-dlya-fitnes-kluba.html`, `pomoshchnik-dlya-gostinitsy.html`, `pomoshchnik-dlya-magazina.html`, `pomoshchnik-dlya-remonta.html`, `pomoshchnik-dlya-repetitora.html`, `pomoshchnik-dlya-salona-krasoty.html`, `pomoshchnik-dlya-shinomontazha.html`, `pomoshchnik-dlya-stomatologii.html`, `pomoshchnik-dlya-uchebnogo-centra.html`, `pomoshchnik-dlya-vetkliniki.html` | Примеры страниц по отраслям | Происхождение/права подтвердить; демо-данные заменить |
-| Правовые страницы | `privacy.html`, `requisites.html` | Теперь незаполненные шаблоны для покупателя | Не являются юридически готовыми документами |
+| Правовые страницы | `privacy.html`, `requisites.html`, `offer.html` | Теперь незаполненные шаблоны для покупателя | Не являются юридически готовыми документами |
 | Тесты | `test/server.test.js`, `test/onboarding.test.js` | Автоматические тесты | Происхождение/права подтвердить |
 | Конфигурация | `.env.example`, `package.json`, `robots.txt`, `sitemap.xml` | Конфигурация и SEO | Проверить/адаптировать под покупателя |
 | Документация сделки | `COMMERCIAL_*.md`, `LICENSE_AGREEMENT_DRAFT.md`, `COMMERCIAL_ASSET_INVENTORY.md` | Черновики и техническая документация | Часть материалов подготовлена для сделки; договор не проверен юристом |
@@ -43,7 +43,7 @@
 
 ## 4. Специальные файлы
 
-- `privacy.html` и `requisites.html` в этой ветке заменены шаблонами без персональных реквизитов прежнего владельца. Они содержат placeholders, имеют `noindex,nofollow` и должны быть заполнены/проверены до запуска.
+- `privacy.html`, `requisites.html` и `offer.html` в этой ветке заменены шаблонами без персональных реквизитов и условий прежнего владельца. Они содержат placeholders, имеют `noindex,nofollow` и должны быть заполнены/проверены до запуска.
 - `test-payment.html` — служебная страница проверки тестовой оплаты. Не публиковать на открытом сайте покупателя; исключить из публичной сборки либо закрыть доступом и удалить после теста.
 - `9f8c2b7d4a6e4c1b8a3d6e0f2c7b5a91.txt` — verification key IndexNow для прежней конфигурации/домена. Не использовать для домена покупателя; создать собственный ключ и файл.
 - `.github/workflows/render-deploy-hook.yml` относится к прежнему deployment pipeline. Не переносить workflow и секреты в аккаунт покупателя без отдельной настройки и проверки.
