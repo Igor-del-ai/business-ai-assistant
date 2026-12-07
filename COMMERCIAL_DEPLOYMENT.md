@@ -33,7 +33,8 @@
 - `GOOGLE_SCRIPT_URL` — URL его Apps Script;
 - `LEAD_SECRET` — секрет, совпадающий со свойством Apps Script;
 - `BUSINESS_NAME` и `BUSINESS_INFO` — данные демонстрационного профиля, если он используется;
-- `ALLOWED_ORIGIN` — origin сайта покупателя.
+- `ALLOWED_ORIGIN` — точный origin сайта покупателя (схема и домен, без пути).
+- `PUBLIC_BASE_URL` — публичный HTTPS-адрес сайта покупателя без завершающего `/`; используется для возврата после оплаты. Если не задан, берётся `ALLOWED_ORIGIN`.
 
 Для нескольких профилей используется `TENANTS_JSON`. Каждая запись должна содержать `businessName`, `businessInfo`, `googleScriptUrl`, `leadSecret` и `privacyUrl`. Не используйте один секрет для несвязанных компаний.
 
