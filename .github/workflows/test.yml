@@ -2,7 +2,7 @@ name: API tests
 
 on:
   push:
-    branches: [main, commercial-hardening, tenant-routing]
+    branches: [main, commercial-hardening, tenant-routing, commercial-license]
   pull_request:
     branches: [main]
 
