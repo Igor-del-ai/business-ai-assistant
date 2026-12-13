@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 820">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#090b1d"/><stop offset=".55" stop-color="#21104c"/><stop offset="1" stop-color="#080b1b"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#a855f7" stop-opacity=".8"/><stop offset="1" stop-color="#5b21b6" stop-opacity="0"/></radialGradient>
+ <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#ffe0cb"/><stop offset="1" stop-color="#d99a80"/></linearGradient>
+ <linearGradient id="hair" x2="1" y2="1"><stop stop-color="#f6c18d"/><stop offset=".45" stop-color="#8c4a34"/><stop offset="1" stop-color="#2a1420"/></linearGradient>
+ <linearGradient id="jacket" x2="1" y2="1"><stop stop-color="#29263d"/><stop offset="1" stop-color="#080914"/></linearGradient>
+</defs>
+<rect width="720" height="820" rx="38" fill="url(#bg)"/><circle cx="360" cy="360" r="330" fill="url(#glow)"/>
+<g opacity=".45" stroke="#a855f7" fill="none"><path d="M25 160h110M585 190h105M45 650h130M550 700h120" stroke-width="2"/><circle cx="610" cy="95" r="42" stroke-width="3"/><circle cx="610" cy="95" r="27"/></g>
+<path d="M155 820c15-160 62-245 205-258 145 13 193 100 207 258" fill="url(#jacket)" stroke="#8b5cf6" stroke-width="5"/>
+<path d="M268 575l92 130 92-130-25-70H292z" fill="#f3c5ac"/>
+<path d="M230 360c-20-140 34-250 145-260 134-13 190 96 162 251l-30 177c-16 65-67 105-149 105-92 0-143-47-153-126z" fill="url(#hair)"/>
+<ellipse cx="360" cy="365" rx="123" ry="160" fill="url(#skin)"/>
+<path d="M238 350c-10-132 54-228 160-227 88 1 144 68 144 171-32-37-68-58-119-62-49-4-85 21-121 62-20 23-38 42-64 56z" fill="url(#hair)"/>
+<path d="M241 300c-28-76 9-190 100-223 97-35 190 28 204 126-44-44-93-58-144-44-59 16-93 72-160 141z" fill="url(#hair)"/>
+<path d="M286 365q34-24 67 0M386 365q34-24 67 0" fill="none" stroke="#4a2530" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="322" cy="385" rx="8" ry="12" fill="#241b29"/><ellipse cx="420" cy="385" rx="8" ry="12" fill="#241b29"/>
+<path d="M358 398q-10 33 4 38" fill="none" stroke="#b46f62" stroke-width="5" stroke-linecap="round"/>
+<path d="M326 462q36 34 74 0" fill="none" stroke="#a74457" stroke-width="8" stroke-linecap="round"/>
+<path d="M273 329q44-31 86-4M386 325q45-30 86 0" fill="none" stroke="#6b3b34" stroke-width="9" stroke-linecap="round"/>
+<path d="M248 285c-35 80-24 194 13 257-69-30-89-127-64-219 20-73 63-132 128-157zM484 284c46 84 39 186 5 259 65-40 83-143 48-230-28-70-76-116-135-134z" fill="url(#hair)"/>
+<path d="M245 365c-45-18-56 20-44 66 8 29 28 42 48 31M475 365c45-18 56 20 44 66-8 29-28 42-48 31" fill="none" stroke="#7c3aed" stroke-width="13"/>
+<circle cx="235" cy="405" r="17" fill="#11152b" stroke="#60a5fa" stroke-width="5"/><circle cx="485" cy="405" r="17" fill="#11152b" stroke="#60a5fa" stroke-width="5"/>
+<path d="M250 600l110 135 110-135-40-45-70 66-70-66z" fill="#171526" stroke="#a78bfa" stroke-width="4"/>
+<path d="M315 735h90l45 85H270z" fill="#080914"/>
+<text x="360" y="65" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="38" font-weight="700">ЛИНИЯ</text>
+<text x="360" y="105" text-anchor="middle" fill="#d8b4fe" font-family="Arial,sans-serif" font-size="18">AI-помощник для вашего бизнеса</text>
+</svg>
